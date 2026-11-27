@@ -1,16 +1,21 @@
 {
   "spider": "stockanalysis_scraper",
   "finish_reason": "finished",
-  "finished_at": "2026-11-26T08:06:43.647239+00:00",
-  "item_scraped_count": 132,
+  "finished_at": "2026-11-27T08:06:46.683509+00:00",
+  "item_scraped_count": 130,
   "min_items": 95,
   "db_upsert_ok": 64,
   "db_upsert_failed": 0,
   "financials_ok": 61,
   "financials_failed": 0,
+  "price_present": 0,
+  "price_null": 64,
   "log_count_error": 0,
   "retry_count": 0,
+  "request_count": 113,
   "response_received_count": 113,
-  "quality_ok": true,
-  "failures": []
+  "quality_ok": false,
+  "failures": [
+    "stored 64 row(s) and not one carried a price: the source stopped publishing it"
+  ]
 }

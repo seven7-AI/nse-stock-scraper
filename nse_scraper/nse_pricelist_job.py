@@ -259,3 +259,142 @@ def import_day(db_path, day, cache_dir, ocr_text=None):
 
     logger.info("price list %s: %s", day, result.as_dict())
     return result
+
+
+#: Name this import reports under, alongside the spiders, in reports/stats. It is not a
+#: Scrapy spider, but it is now the source of the canonical close, so it has to be
+#: gateable the same way or a failed import reads as a quiet day.
+GATE_NAME = "nse_pricelist"
+
+#: Below this many stored instruments a run is not a thin day, it is a broken read. The
+#: list carries about 63 and a healthy OCR pass resolves around 50.
+MIN_INSTRUMENTS = 30
+
+
+def quality_report(result, min_instruments=MIN_INSTRUMENTS):
+    """The run's verdict, in the shape ``scripts/run_daily_job.sh`` already reads."""
+    failures = []
+    if result.error:
+        failures.append(result.error)
+    elif result.fetched:
+        stored = result.inserted + result.already_present
+        if stored < min_instruments:
+            failures.append(
+                "stored {} instruments, below the minimum of {} "
+                "({} rows refused by validation, {} unresolved)".format(
+                    stored, min_instruments, result.rows_refused, result.rows_unresolved
+                )
+            )
+    return {
+        "spider": GATE_NAME,
+        "finish_reason": "finished",
+        "finished_at": datetime.now(timezone.utc).isoformat(),
+        "day": result.day.isoformat(),
+        # No list on a weekend or a public holiday is not a failure, and must not be
+        # reported as one, or the gate cries wolf two days in seven.
+        "published": result.fetched,
+        "item_scraped_count": result.rows_accepted,
+        "rows_refused": result.rows_refused,
+        "rows_unresolved": result.rows_unresolved,
+        "inserted": result.inserted,
+        "already_present": result.already_present,
+        "min_items": min_instruments,
+        "quality_ok": not failures,
+        "failures": failures,
+    }
+
+
+def write_quality_report(stats_dir, report):
+    os.makedirs(stats_dir, exist_ok=True)
+    payload = json.dumps(report, indent=2, default=str)
+    stamp = datetime.now(timezone.utc).strftime("%Y-%m-%d_%H%M%S")
+    for name in ("{}-{}.json".format(GATE_NAME, stamp), "{}-latest.json".format(GATE_NAME)):
+        with open(os.path.join(stats_dir, name), "w", encoding="utf-8") as handle:
+            handle.write(payload + "\n")
+
+
+#: How far back a routine run looks. The list for day D is published on the afternoon of
+#: D, while the daily job runs that morning, so "today" is a 404 at run time and the
+#: newest list available is the previous trading day's. A window also closes the gap left
+#: by a missed run, a public holiday or a late publication, and costs nothing: the insert
+#: is idempotent on (ticker, trade_date), and an unchanged list returns 304 with no body.
+DEFAULT_LOOKBACK_DAYS = 4
+
+
+def gated_result(results):
+    """The result a run's verdict is taken from: the newest day that published a list.
+
+    Deliberately not the last day in the window. At run time the newest list is usually
+    yesterday's, so taking "today" would report ``published: false`` and pass - a gate
+    that cannot fail, which is precisely the failure this import exists to stop
+    repeating. Returns None when nothing in the window published at all.
+    """
+    published = [result for result in results if result.fetched]
+    return published[-1] if published else None
+
+
+def main(argv=None):
+    import argparse
+
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--date", help="YYYY-MM-DD; a single day")
+    parser.add_argument("--from", dest="start", help="YYYY-MM-DD, start of a backfill")
+    parser.add_argument("--to", dest="end", help="YYYY-MM-DD, end of a backfill")
+    parser.add_argument("--db", default="data/nse_scraper.sqlite3")
+    parser.add_argument("--cache-dir", default="data/pricelist-cache")
+    parser.add_argument("--stats-dir", default="reports/stats")
+    args = parser.parse_args(argv)
+
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+
+    asked_for_a_range = bool(args.start or args.date)
+    if args.start:
+        day = datetime.strptime(args.start, "%Y-%m-%d").date()
+        end = datetime.strptime(args.end or args.start, "%Y-%m-%d").date()
+    elif args.date:
+        day = end = datetime.strptime(args.date, "%Y-%m-%d").date()
+    else:
+        end = datetime.now(timezone.utc).date()
+        day = end.fromordinal(end.toordinal() - DEFAULT_LOOKBACK_DAYS)
+
+    results = []
+    worst = 0
+    while day <= end:
+        result = import_day(args.db, day, args.cache_dir)
+        print(json.dumps(result.as_dict()))
+        results.append(result)
+        if result.error:
+            worst = 1
+        day = day.fromordinal(day.toordinal() + 1)
+
+    gated = gated_result(results)
+    if gated is not None:
+        report = quality_report(gated)
+    elif asked_for_a_range:
+        # A hand-run backfill may legitimately cover only days the exchange never
+        # published - a weekend, a holiday week. Report it, do not fail on it.
+        report = quality_report(results[-1]) if results else None
+    else:
+        # A routine run found no list across the whole window. Four days without one is
+        # not a holiday; it is the source having gone away again.
+        report = {
+            "spider": GATE_NAME,
+            "finish_reason": "finished",
+            "finished_at": datetime.now(timezone.utc).isoformat(),
+            "published": False,
+            "quality_ok": False,
+            "failures": [
+                "no price list published in the {} days to {}".format(
+                    DEFAULT_LOOKBACK_DAYS, end.isoformat()
+                )
+            ],
+        }
+    if report is not None:
+        write_quality_report(args.stats_dir, report)
+        if not report["quality_ok"]:
+            worst = 1
+    return worst
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

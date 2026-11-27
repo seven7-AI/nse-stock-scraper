@@ -12,10 +12,15 @@ from datetime import date
 from nse_scraper.db.canonical_schema import CANONICAL_SCHEMA_SQL
 from nse_scraper.nse_pricelist_job import (
     DATA_SOURCE,
+    GATE_NAME,
+    ImportResult,
+    gated_result,
     import_day,
     list_filename,
     list_url,
     ordinary_instruments,
+    quality_report,
+    write_quality_report,
 )
 
 SCAN = "\n".join([
@@ -129,6 +134,93 @@ class TestImportDay(unittest.TestCase):
             connection.close()
         self.assertIn("TPSE", universe)
         self.assertNotIn("TPSE-R", universe)
+
+
+class TestGatedResult(unittest.TestCase):
+    """Which day's result the run's verdict comes from.
+
+    The list for day D is published on the afternoon of D and the daily job runs that
+    morning, so the last day in the window is normally a 404. Taking it would report
+    published: false, which passes - a gate that cannot fail.
+    """
+
+    def result(self, day, fetched):
+        r = ImportResult(day)
+        r.fetched = fetched
+        return r
+
+    def test_the_newest_published_day_is_gated_not_the_last_day(self):
+        results = [
+            self.result(date(2026, 11, 23), True),
+            self.result(date(2026, 11, 24), True),
+            self.result(date(2026, 11, 25), False),  # not published yet at run time
+        ]
+        self.assertEqual(gated_result(results).day, date(2026, 11, 24))
+
+    def test_a_weekend_tail_does_not_become_the_verdict(self):
+        results = [
+            self.result(date(2026, 11, 20), True),   # Friday
+            self.result(date(2026, 11, 21), False),  # Saturday
+            self.result(date(2026, 11, 22), False),  # Sunday
+        ]
+        self.assertEqual(gated_result(results).day, date(2026, 11, 20))
+
+    def test_nothing_published_in_the_window_has_no_verdict_to_take(self):
+        results = [self.result(date(2026, 11, 21), False), self.result(date(2026, 11, 22), False)]
+        self.assertIsNone(gated_result(results))
+
+
+class TestQualityReport(unittest.TestCase):
+    """The verdict scripts/run_daily_job.sh gates the run on.
+
+    This import is now the source of the canonical close, so a failed one has to fail
+    the run - otherwise it reads as a quiet day, which is exactly how three weeks of
+    no market data went unnoticed.
+    """
+
+    def report(self, **attrs):
+        result = ImportResult(date(2026, 11, 11))
+        for name, value in attrs.items():
+            setattr(result, name, value)
+        return quality_report(result)
+
+    def test_a_healthy_import_passes(self):
+        report = self.report(fetched=True, rows_accepted=51, inserted=50)
+        self.assertTrue(report["quality_ok"])
+        self.assertEqual(report["failures"], [])
+        self.assertEqual(report["spider"], GATE_NAME)
+
+    def test_a_day_the_exchange_published_nothing_is_not_a_failure(self):
+        """No list on a weekend or a public holiday, or the gate cries wolf twice a week."""
+        report = self.report(fetched=False)
+        self.assertTrue(report["quality_ok"])
+        self.assertFalse(report["published"])
+
+    def test_a_thin_read_fails(self):
+        """The list carries about 63 names; four means the scan was unreadable."""
+        report = self.report(fetched=True, rows_accepted=44, inserted=4, rows_refused=40)
+        self.assertFalse(report["quality_ok"])
+        self.assertIn("below the minimum", report["failures"][0])
+
+    def test_missing_ocr_tooling_fails_rather_than_passing_quietly(self):
+        report = self.report(error="RuntimeError: tesseract is not installed")
+        self.assertFalse(report["quality_ok"])
+        self.assertIn("tesseract", report["failures"][0])
+
+    def test_rows_already_present_still_count_as_stored(self):
+        """A re-run inserts nothing and must not therefore look like a broken read."""
+        report = self.report(fetched=True, rows_accepted=51, inserted=0, already_present=50)
+        self.assertTrue(report["quality_ok"])
+
+    def test_the_report_is_written_where_the_shell_and_nse_be_look(self):
+        with tempfile.TemporaryDirectory() as stats_dir:
+            write_quality_report(stats_dir, self.report(fetched=True, inserted=50))
+            written = os.listdir(stats_dir)
+            self.assertIn("{}-latest.json".format(GATE_NAME), written)
+            self.assertTrue(
+                any(name.startswith("{}-2".format(GATE_NAME)) for name in written),
+                "expected a timestamped report alongside -latest, got {}".format(written),
+            )
 
 
 if __name__ == "__main__":

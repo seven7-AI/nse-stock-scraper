@@ -37,14 +37,25 @@ import json, sys
 with open(sys.argv[1], encoding="utf-8") as handle:
     report = json.load(handle)
 
-print("{} items={} min={} db_ok={} db_failed={} {}".format(
-    "OK" if report.get("quality_ok") else "FAILED",
-    report.get("item_scraped_count"),
-    report.get("min_items"),
-    report.get("db_upsert_ok"),
-    report.get("db_upsert_failed"),
-    "; ".join(report.get("failures") or []),
-).rstrip())
+# Whichever counters this producer reports. The spiders carry db_upsert_*; the price-list
+# import carries inserted/refused/unresolved instead, and printing None for the keys it
+# does not have made its verdict harder to read than the failure it was reporting.
+FIELDS = (
+    ("item_scraped_count", "items"),
+    ("min_items", "min"),
+    ("db_upsert_ok", "db_ok"),
+    ("db_upsert_failed", "db_failed"),
+    ("inserted", "inserted"),
+    ("already_present", "present"),
+    ("rows_refused", "refused"),
+    ("rows_unresolved", "unresolved"),
+)
+parts = ["OK" if report.get("quality_ok") else "FAILED"]
+parts += [
+    "{}={}".format(label, report[key]) for key, label in FIELDS if report.get(key) is not None
+]
+parts.append("; ".join(report.get("failures") or []))
+print(" ".join(parts).rstrip())
 sys.exit(0 if report.get("quality_ok") else 1)
 PY
 )"
@@ -73,6 +84,27 @@ run_spider() {
   return 0
 }
 
+# The exchange's daily price list. Not a Scrapy spider, but since 2026-11-06 it is the
+# only source of the canonical close: stockanalysis.com serves every NSE listing with a
+# null price, and afx.kwayisi.org has not answered this host since 2026-10-24. It writes
+# its verdict in the same shape, so check_quality gates it like the rest - a failed
+# import must fail the run rather than read as a quiet day.
+run_pricelist() {
+  local name="nse_pricelist"
+  rm -f "${STATS_DIR}/${name}-latest.json"
+
+  log "START ${name}"
+  local code=0
+  python -m nse_scraper.nse_pricelist_job \
+    --db "${SQLITE_DB_PATH:-data/nse_scraper.sqlite3}" \
+    --stats-dir "${STATS_DIR}" >> "${RUN_LOG_PATH}" 2>&1 || code=$?
+  log "END ${name} exit=${code}"
+
+  # The module already exits non-zero on a bad verdict; check_quality logs why.
+  check_quality "${name}" || return 2
+  return 0
+}
+
 cd "${REPO_ROOT}"
 log "RUN_START"
 
@@ -83,12 +115,16 @@ run_spider "afx_scraper" -s HTTPCACHE_ENABLED=False
 AFX_EXIT=$?
 run_spider "stockanalysis_scraper" -s HTTPCACHE_ENABLED=False
 STOCKANALYSIS_EXIT=$?
+# Runs whatever the spiders did: it is a separate source, and the day's closes should
+# not be lost because an unrelated spider failed.
+run_pricelist
+PRICELIST_EXIT=$?
 set -e
 
-if [[ "${AFX_EXIT}" -eq 0 && "${STOCKANALYSIS_EXIT}" -eq 0 ]]; then
+if [[ "${AFX_EXIT}" -eq 0 && "${STOCKANALYSIS_EXIT}" -eq 0 && "${PRICELIST_EXIT}" -eq 0 ]]; then
   log "RUN_STATUS SUCCESS"
   exit 0
 fi
 
-log "RUN_STATUS FAILED afx_exit=${AFX_EXIT} stockanalysis_exit=${STOCKANALYSIS_EXIT}"
+log "RUN_STATUS FAILED afx_exit=${AFX_EXIT} stockanalysis_exit=${STOCKANALYSIS_EXIT} pricelist_exit=${PRICELIST_EXIT}"
 exit 1

@@ -25,12 +25,20 @@ log_task() {
   printf '[%s] %s\n' "$(date +"%Y-%m-%dT%H:%M:%S%z")" "${message}" >> "${TASK_LOG_PATH}"
 }
 
+# --build is not an optimisation, it is the difference between running this checkout and
+# running whatever was last baked into an image. Compose rebuilds only when the image is
+# absent, so from 2026-11-13 to 2026-11-26 every run executed pre-13-November code: the
+# hardened quality gate and the price-list import were committed, pushed, and never once
+# executed, while the gate they replaced kept reporting SUCCESS over no market data.
+# Docker layer caching makes this nearly free when nothing has changed.
 compose_run_cmd() {
   if docker compose version >/dev/null 2>&1; then
-    docker compose -f deployment/docker-compose.yml run --rm scraper-job
+    docker compose -f deployment/docker-compose.yml run --rm --build scraper-job
     return
   fi
-  docker-compose -f deployment/docker-compose.yml run --rm scraper-job
+  # The v1 binary has no --build on `run`; build first, then run.
+  docker-compose -f deployment/docker-compose.yml build scraper-job \
+    && docker-compose -f deployment/docker-compose.yml run --rm scraper-job
 }
 
 status_label="FAILED"

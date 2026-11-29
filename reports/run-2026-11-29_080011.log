@@ -1,0 +1,314 @@
+[2026-11-29T08:00:11+0000] RUN_START
+[2026-11-29T08:00:11+0000] START afx_scraper
+2026-11-29 08:00:15 [scrapy.utils.log] INFO: Scrapy 2.14.1 started (bot: nse_scraper)
+2026-11-29 08:00:15 [scrapy.utils.log] INFO: Versions:
+{'lxml': '6.0.2',
+ 'libxml2': '2.14.6',
+ 'cssselect': '1.4.0',
+ 'parsel': '1.11.0',
+ 'w3lib': '2.3.1',
+ 'Twisted': '25.5.0',
+ 'Python': '3.14.10 (main, Nov 24 2026, 04:58:47) [GCC 14.2.0]',
+ 'pyOpenSSL': '25.3.0 (OpenSSL 3.5.5 27 Jan 2026)',
+ 'cryptography': '46.0.4',
+ 'Platform': 'Linux-6.8.0-147-generic-x86_64-with-glibc2.41'}
+2026-11-29 08:00:15 [scrapy.addons] INFO: Enabled addons:
+[]
+2026-11-29 08:00:15 [scrapy.extensions.telnet] INFO: Telnet Password: a45e27d56d7cf03d
+2026-11-29 08:00:15 [scrapy.middleware] INFO: Enabled extensions:
+['scrapy.extensions.corestats.CoreStats',
+ 'scrapy.extensions.logcount.LogCount',
+ 'scrapy.extensions.telnet.TelnetConsole',
+ 'scrapy.extensions.memusage.MemoryUsage',
+ 'scrapy.extensions.logstats.LogStats',
+ 'scrapy.extensions.throttle.AutoThrottle',
+ 'nse_scraper.extensions.DataQualityGate']
+2026-11-29 08:00:15 [scrapy.crawler] INFO: Overridden settings:
+{'AUTOTHROTTLE_ENABLED': True,
+ 'AUTOTHROTTLE_MAX_DELAY': 20,
+ 'AUTOTHROTTLE_START_DELAY': 1,
+ 'BOT_NAME': 'nse_scraper',
+ 'CONCURRENT_REQUESTS': 8,
+ 'CONCURRENT_REQUESTS_PER_DOMAIN': 2,
+ 'DOWNLOAD_DELAY': 1,
+ 'DOWNLOAD_TIMEOUT': 30,
+ 'HTTPCACHE_ENABLED': 'False',
+ 'HTTPCACHE_EXPIRATION_SECS': 3600,
+ 'LOG_LEVEL': 'INFO',
+ 'NEWSPIDER_MODULE': 'nse_scraper.spiders',
+ 'RETRY_HTTP_CODES': [500, 502, 503, 504, 408, 429],
+ 'RETRY_TIMES': 3,
+ 'SPIDER_MODULES': ['nse_scraper.spiders'],
+ 'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+               '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+2026-11-29 08:00:16 [scrapy.middleware] INFO: Enabled downloader middlewares:
+['scrapy.downloadermiddlewares.offsite.OffsiteMiddleware',
+ 'scrapy.downloadermiddlewares.httpauth.HttpAuthMiddleware',
+ 'scrapy.downloadermiddlewares.downloadtimeout.DownloadTimeoutMiddleware',
+ 'scrapy.downloadermiddlewares.defaultheaders.DefaultHeadersMiddleware',
+ 'scrapy.downloadermiddlewares.useragent.UserAgentMiddleware',
+ 'nse_scraper.middlewares.NseScraperDownloaderMiddleware',
+ 'scrapy.downloadermiddlewares.retry.RetryMiddleware',
+ 'scrapy.downloadermiddlewares.redirect.MetaRefreshMiddleware',
+ 'scrapy.downloadermiddlewares.httpcompression.HttpCompressionMiddleware',
+ 'scrapy.downloadermiddlewares.redirect.RedirectMiddleware',
+ 'scrapy.downloadermiddlewares.cookies.CookiesMiddleware',
+ 'scrapy.downloadermiddlewares.httpproxy.HttpProxyMiddleware',
+ 'scrapy.downloadermiddlewares.stats.DownloaderStats']
+2026-11-29 08:00:16 [py.warnings] WARNING: /usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py:44: ScrapyDeprecationWarning: NseScraperDownloaderMiddleware.process_request() requires a spider argument, this is deprecated and the argument will not be passed in future Scrapy versions. If you need to access the spider instance you can save the crawler instance passed to from_crawler() and use its spider attribute.
+  self._check_mw_method_spider_arg(mw.process_request)
+
+2026-11-29 08:00:16 [scrapy.middleware] INFO: Enabled spider middlewares:
+['scrapy.spidermiddlewares.start.StartSpiderMiddleware',
+ 'scrapy.spidermiddlewares.httperror.HttpErrorMiddleware',
+ 'scrapy.spidermiddlewares.referer.RefererMiddleware',
+ 'scrapy.spidermiddlewares.urllength.UrlLengthMiddleware',
+ 'scrapy.spidermiddlewares.depth.DepthMiddleware']
+2026-11-29 08:00:16 [scrapy.middleware] INFO: Enabled item pipelines:
+['nse_scraper.pipelines.NseScraperPipeline']
+2026-11-29 08:00:16 [scrapy.core.engine] INFO: Spider opened
+2026-11-29 08:00:16 [nse_scraper.db.backends] INFO: SQLite backend ready: /app/data/nse_scraper.sqlite3
+2026-11-29 08:00:16 [nse_scraper.pipelines] INFO: Storage backend active: sqlite
+2026-11-29 08:00:16 [scrapy.extensions.logstats] INFO: Crawled 0 pages (at 0 pages/min), scraped 0 items (at 0 items/min)
+2026-11-29 08:00:16 [afx_scraper] INFO: Spider opened: afx_scraper
+2026-11-29 08:00:16 [scrapy.extensions.telnet] INFO: Telnet console listening on 127.0.0.1:6023
+2026-11-29 08:01:16 [scrapy.extensions.logstats] INFO: Crawled 0 pages (at 0 pages/min), scraped 0 items (at 0 items/min)
+2026-11-29 08:02:16 [scrapy.extensions.logstats] INFO: Crawled 0 pages (at 0 pages/min), scraped 0 items (at 0 items/min)
+2026-11-29 08:02:17 [scrapy.downloadermiddlewares.retry] ERROR: Gave up retrying <GET https://afx.kwayisi.org/nse/> (failed 4 times): User timeout caused connection failure.
+2026-11-29 08:02:17 [scrapy.core.scraper] ERROR: Error downloading <GET https://afx.kwayisi.org/nse/>
+Traceback (most recent call last):
+  File "/usr/local/lib/python3.14/site-packages/twisted/internet/defer.py", line 1853, in _inlineCallbacks
+    result = context.run(
+        cast(Failure, result).throwExceptionIntoGenerator, gen
+    )
+  File "/usr/local/lib/python3.14/site-packages/twisted/python/failure.py", line 467, in throwExceptionIntoGenerator
+    return g.throw(self.value.with_traceback(self.tb))
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/engine.py", line 490, in _download
+    result = yield self.downloader.fetch(request)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/twisted/internet/defer.py", line 1853, in _inlineCallbacks
+    result = context.run(
+        cast(Failure, result).throwExceptionIntoGenerator, gen
+    )
+  File "/usr/local/lib/python3.14/site-packages/twisted/python/failure.py", line 467, in throwExceptionIntoGenerator
+    return g.throw(self.value.with_traceback(self.tb))
+           ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/__init__.py", line 144, in fetch
+    yield deferred_from_coro(
+        self.middleware.download_async(self._enqueue_request, request)
+    )
+  File "/usr/local/lib/python3.14/site-packages/twisted/internet/defer.py", line 1257, in adapt
+    extracted: _SelfResultT | Failure = result.result()
+                                        ~~~~~~~~~~~~~^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py", line 158, in download_async
+    result = await process_exception(ex)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py", line 150, in process_exception
+    raise exception
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py", line 153, in download_async
+    result: Response | Request = await process_request(request)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py", line 97, in process_request
+    return await download_func(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/__init__.py", line 202, in _enqueue_request
+    return await maybe_deferred_to_future(d)  # fired in _wait_for_download()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/__init__.py", line 269, in _wait_for_download
+    response = await self._download(slot, request)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/__init__.py", line 239, in _download
+    response: Response = await self.handlers.download_request_async(request)
+                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/handlers/__init__.py", line 156, in download_request_async
+    return await handler.download_request(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/local/lib/python3.14/site-packages/scrapy/core/downloader/handlers/http11.py", line 113, in download_request
+    return await maybe_deferred_to_future(agent.download_request(request))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+twisted.internet.error.TimeoutError: User timeout caused connection failure.
+2026-11-29 08:02:17 [scrapy.core.engine] INFO: Closing spider (finished)
+2026-11-29 08:02:17 [nse_scraper.pipelines] INFO: Storage backend closed
+2026-11-29 08:02:17 [nse_scraper.extensions] ERROR: Data quality gate FAILED for afx_scraper: made 4 request(s) and received no response: the source was unreachable, not empty
+2026-11-29 08:02:17 [scrapy.statscollectors] INFO: Dumping Scrapy stats:
+{'downloader/exception_count': 4,
+ 'downloader/exception_type_count/twisted.internet.error.TimeoutError': 4,
+ 'downloader/request_bytes': 1276,
+ 'downloader/request_count': 4,
+ 'downloader/request_method_count/GET': 4,
+ 'elapsed_time_seconds': 121.029779,
+ 'finish_reason': 'finished',
+ 'finish_time': datetime.datetime(2026, 11, 29, 8, 2, 17, 228055, tzinfo=datetime.timezone.utc),
+ 'items_per_minute': 0.0,
+ 'log_count/ERROR': 2,
+ 'log_count/INFO': 7,
+ 'memusage/max': 91521024,
+ 'memusage/startup': 91127808,
+ 'responses_per_minute': 0.0,
+ 'retry/count': 3,
+ 'retry/max_reached': 1,
+ 'retry/reason_count/twisted.internet.error.TimeoutError': 3,
+ 'scheduler/dequeued': 4,
+ 'scheduler/dequeued/memory': 4,
+ 'scheduler/enqueued': 4,
+ 'scheduler/enqueued/memory': 4,
+ 'start_time': datetime.datetime(2026, 11, 29, 8, 0, 16, 198276, tzinfo=datetime.timezone.utc)}
+2026-11-29 08:02:17 [scrapy.core.engine] INFO: Spider closed (finished)
+[2026-11-29T08:02:17+0000] END afx_scraper exit=0
+[2026-11-29T08:02:17+0000] QUALITY afx_scraper FAILED items=0 min=0 db_ok=0 db_failed=0 made 4 request(s) and received no response: the source was unreachable, not empty
+[2026-11-29T08:02:17+0000] START stockanalysis_scraper
+2026-11-29 08:02:19 [scrapy.utils.log] INFO: Scrapy 2.14.1 started (bot: nse_scraper)
+2026-11-29 08:02:19 [scrapy.utils.log] INFO: Versions:
+{'lxml': '6.0.2',
+ 'libxml2': '2.14.6',
+ 'cssselect': '1.4.0',
+ 'parsel': '1.11.0',
+ 'w3lib': '2.3.1',
+ 'Twisted': '25.5.0',
+ 'Python': '3.14.10 (main, Nov 24 2026, 04:58:47) [GCC 14.2.0]',
+ 'pyOpenSSL': '25.3.0 (OpenSSL 3.5.5 27 Jan 2026)',
+ 'cryptography': '46.0.4',
+ 'Platform': 'Linux-6.8.0-147-generic-x86_64-with-glibc2.41'}
+2026-11-29 08:02:19 [scrapy.addons] INFO: Enabled addons:
+[]
+2026-11-29 08:02:19 [scrapy.extensions.telnet] INFO: Telnet Password: 5cc583d631527646
+2026-11-29 08:02:19 [scrapy.middleware] INFO: Enabled extensions:
+['scrapy.extensions.corestats.CoreStats',
+ 'scrapy.extensions.logcount.LogCount',
+ 'scrapy.extensions.telnet.TelnetConsole',
+ 'scrapy.extensions.memusage.MemoryUsage',
+ 'scrapy.extensions.logstats.LogStats',
+ 'scrapy.extensions.throttle.AutoThrottle',
+ 'nse_scraper.extensions.DataQualityGate']
+2026-11-29 08:02:19 [scrapy.crawler] INFO: Overridden settings:
+{'AUTOTHROTTLE_ENABLED': True,
+ 'AUTOTHROTTLE_MAX_DELAY': 15,
+ 'AUTOTHROTTLE_START_DELAY': 2,
+ 'BOT_NAME': 'nse_scraper',
+ 'CONCURRENT_REQUESTS': 8,
+ 'CONCURRENT_REQUESTS_PER_DOMAIN': 1,
+ 'DOWNLOAD_DELAY': 2.0,
+ 'DOWNLOAD_TIMEOUT': 30,
+ 'HTTPCACHE_ENABLED': 'False',
+ 'HTTPCACHE_EXPIRATION_SECS': 3600,
+ 'LOG_LEVEL': 'INFO',
+ 'NEWSPIDER_MODULE': 'nse_scraper.spiders',
+ 'RETRY_HTTP_CODES': [500, 502, 503, 504, 408, 429],
+ 'SPIDER_MODULES': ['nse_scraper.spiders'],
+ 'USER_AGENT': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+               '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'}
+2026-11-29 08:02:19 [scrapy.middleware] INFO: Enabled downloader middlewares:
+['scrapy.downloadermiddlewares.offsite.OffsiteMiddleware',
+ 'scrapy.downloadermiddlewares.httpauth.HttpAuthMiddleware',
+ 'scrapy.downloadermiddlewares.downloadtimeout.DownloadTimeoutMiddleware',
+ 'scrapy.downloadermiddlewares.defaultheaders.DefaultHeadersMiddleware',
+ 'scrapy.downloadermiddlewares.useragent.UserAgentMiddleware',
+ 'nse_scraper.middlewares.NseScraperDownloaderMiddleware',
+ 'scrapy.downloadermiddlewares.retry.RetryMiddleware',
+ 'scrapy.downloadermiddlewares.redirect.MetaRefreshMiddleware',
+ 'scrapy.downloadermiddlewares.httpcompression.HttpCompressionMiddleware',
+ 'scrapy.downloadermiddlewares.redirect.RedirectMiddleware',
+ 'scrapy.downloadermiddlewares.cookies.CookiesMiddleware',
+ 'scrapy.downloadermiddlewares.httpproxy.HttpProxyMiddleware',
+ 'scrapy.downloadermiddlewares.stats.DownloaderStats']
+2026-11-29 08:02:19 [py.warnings] WARNING: /usr/local/lib/python3.14/site-packages/scrapy/core/downloader/middleware.py:44: ScrapyDeprecationWarning: NseScraperDownloaderMiddleware.process_request() requires a spider argument, this is deprecated and the argument will not be passed in future Scrapy versions. If you need to access the spider instance you can save the crawler instance passed to from_crawler() and use its spider attribute.
+  self._check_mw_method_spider_arg(mw.process_request)
+
+2026-11-29 08:02:19 [scrapy.middleware] INFO: Enabled spider middlewares:
+['scrapy.spidermiddlewares.start.StartSpiderMiddleware',
+ 'scrapy.spidermiddlewares.httperror.HttpErrorMiddleware',
+ 'scrapy.spidermiddlewares.referer.RefererMiddleware',
+ 'scrapy.spidermiddlewares.urllength.UrlLengthMiddleware',
+ 'scrapy.spidermiddlewares.depth.DepthMiddleware']
+2026-11-29 08:02:19 [scrapy.middleware] INFO: Enabled item pipelines:
+['nse_scraper.pipelines.StockAnalysisPipeline']
+2026-11-29 08:02:19 [scrapy.core.engine] INFO: Spider opened
+2026-11-29 08:02:19 [nse_scraper.db.backends] INFO: SQLite backend ready: /app/data/nse_scraper.sqlite3
+2026-11-29 08:02:19 [nse_scraper.pipelines] INFO: StockAnalysisPipeline: Supabase storage active
+2026-11-29 08:02:19 [scrapy.extensions.logstats] INFO: Crawled 0 pages (at 0 pages/min), scraped 0 items (at 0 items/min)
+2026-11-29 08:02:19 [stockanalysis_scraper] INFO: Spider opened: stockanalysis_scraper
+2026-11-29 08:02:19 [scrapy.extensions.telnet] INFO: Telnet console listening on 127.0.0.1:6023
+2026-11-29 08:02:19 [nse_scraper.spiders.stockanalysis_scraper] INFO: View 'performance' missing in embedded payload; rebuilding from per-symbol pages
+2026-11-29 08:02:19 [nse_scraper.spiders.stockanalysis_scraper] INFO: Enriching 16 of 64 symbols this run (offset 16): FMLY,KPLC,QMRT,KQ,JUB,TOTL,HFCB,KNRE,CGEN,BAMB,CIC,CTUM,CARB,PORT,CRWN,NSE
+2026-11-29 08:02:19 [nse_scraper.spiders.stockanalysis_scraper] INFO: Fetching financial statements for 8 of 64 symbols this run (offset 40): TPSE,UMME,SMER,AMAC,LAPR,BOC,UNGA,NMG
+2026-11-29 08:03:19 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/ratios/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:03:19 [scrapy.extensions.logstats] INFO: Crawled 26 pages (at 26 pages/min), scraped 88 items (at 88 items/min)
+2026-11-29 08:03:21 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/ratios/ (Ignoring non-200 response)
+2026-11-29 08:03:23 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/cash-flow-statement/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:03:26 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/cash-flow-statement/ (Ignoring non-200 response)
+2026-11-29 08:03:29 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/balance-sheet/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:03:31 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/balance-sheet/ (Ignoring non-200 response)
+2026-11-29 08:03:33 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/income-statement/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:03:34 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/LAPR/financials/income-statement/ (Ignoring non-200 response)
+2026-11-29 08:04:18 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/ratios/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:04:19 [scrapy.extensions.logstats] INFO: Crawled 50 pages (at 24 pages/min), scraped 104 items (at 16 items/min)
+2026-11-29 08:04:20 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/ratios/ (Ignoring non-200 response)
+2026-11-29 08:04:22 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/cash-flow-statement/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:04:25 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/cash-flow-statement/ (Ignoring non-200 response)
+2026-11-29 08:04:28 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/balance-sheet/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:04:31 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/balance-sheet/ (Ignoring non-200 response)
+2026-11-29 08:04:33 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/income-statement/?p=quarterly (Ignoring non-200 response)
+2026-11-29 08:04:36 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Statement page request failed: https://stockanalysis.com/quote/nase/UMME/financials/income-statement/ (Ignoring non-200 response)
+2026-11-29 08:05:19 [scrapy.extensions.logstats] INFO: Crawled 74 pages (at 24 pages/min), scraped 121 items (at 17 items/min)
+2026-11-29 08:06:09 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Per-symbol page request failed: https://stockanalysis.com/quote/nase/HFCB/dividend/ (Ignoring non-200 response)
+2026-11-29 08:06:19 [scrapy.extensions.logstats] INFO: Crawled 98 pages (at 24 pages/min), scraped 144 items (at 23 items/min)
+2026-11-29 08:06:30 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Per-symbol page request failed: https://stockanalysis.com/quote/nase/KQ/dividend/ (Ignoring non-200 response)
+2026-11-29 08:06:38 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Per-symbol page request failed: https://stockanalysis.com/quote/nase/QMRT/dividend/ (Ignoring non-200 response)
+2026-11-29 08:06:54 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Per-symbol page request failed: https://stockanalysis.com/quote/nase/FMLY/dividend/ (Ignoring non-200 response)
+2026-11-29 08:06:56 [nse_scraper.spiders.stockanalysis_scraper] WARNING: Per-symbol page request failed: https://stockanalysis.com/quote/nase/FMLY/ (Ignoring non-200 response)
+2026-11-29 08:06:56 [scrapy.core.engine] INFO: Closing spider (finished)
+2026-11-29 08:06:56 [nse_scraper.extensions] ERROR: Data quality gate FAILED for stockanalysis_scraper: stored 64 row(s) and not one carried a price: the source stopped publishing it
+2026-11-29 08:06:56 [scrapy.statscollectors] INFO: Dumping Scrapy stats:
+{'downloader/request_bytes': 44042,
+ 'downloader/request_count': 113,
+ 'downloader/request_method_count/GET': 113,
+ 'downloader/response_bytes': 2741775,
+ 'downloader/response_count': 113,
+ 'downloader/response_status_count/200': 92,
+ 'downloader/response_status_count/403': 1,
+ 'downloader/response_status_count/404': 20,
+ 'elapsed_time_seconds': 277.229745,
+ 'finish_reason': 'finished',
+ 'finish_time': datetime.datetime(2026, 11, 29, 8, 6, 56, 840497, tzinfo=datetime.timezone.utc),
+ 'httpcompression/response_bytes': 13889487,
+ 'httpcompression/response_count': 113,
+ 'item_scraped_count': 155,
+ 'items_per_minute': 33.57400722021661,
+ 'log_count/INFO': 11,
+ 'log_count/WARNING': 21,
+ 'memusage/max': 103366656,
+ 'memusage/startup': 91930624,
+ 'nse/db_upsert_ok': 64,
+ 'nse/price_null': 64,
+ 'nse_scraper/financials_ok': 48,
+ 'request_depth_max': 1,
+ 'response_received_count': 113,
+ 'responses_per_minute': 24.476534296028884,
+ 'scheduler/dequeued': 113,
+ 'scheduler/dequeued/memory': 113,
+ 'scheduler/enqueued': 113,
+ 'scheduler/enqueued/memory': 113,
+ 'start_time': datetime.datetime(2026, 11, 29, 8, 2, 19, 610752, tzinfo=datetime.timezone.utc),
+ 'stockanalysis/statement_page_failed': 16,
+ 'stockanalysis/symbol_page_failed': 5}
+2026-11-29 08:06:56 [scrapy.core.engine] INFO: Spider closed (finished)
+[2026-11-29T08:06:57+0000] END stockanalysis_scraper exit=0
+[2026-11-29T08:06:57+0000] QUALITY stockanalysis_scraper FAILED items=155 min=95 db_ok=64 db_failed=0 stored 64 row(s) and not one carried a price: the source stopped publishing it
+[2026-11-29T08:06:57+0000] START nse_pricelist
+INFO price list for 2026-11-25 unchanged, using the cached copy
+INFO price list 2026-11-25: {'day': '2026-11-25', 'fetched': True, 'not_modified': True, 'rows_accepted': 55, 'rows_refused': 1, 'rows_unresolved': 0, 'inserted': 0, 'already_present': 55, 'refusals': ["Kakuzi Plc Ord.5.00: vwap 430.5 outside the day's range 404.0-420.0"], 'unresolved': [], 'error': None}
+{"day": "2026-11-25", "fetched": true, "not_modified": true, "rows_accepted": 55, "rows_refused": 1, "rows_unresolved": 0, "inserted": 0, "already_present": 55, "refusals": ["Kakuzi Plc Ord.5.00: vwap 430.5 outside the day's range 404.0-420.0"], "unresolved": [], "error": null}
+INFO price list for 2026-11-26 unchanged, using the cached copy
+INFO price list 2026-11-26: {'day': '2026-11-26', 'fetched': True, 'not_modified': True, 'rows_accepted': 56, 'rows_refused': 0, 'rows_unresolved': 0, 'inserted': 0, 'already_present': 56, 'refusals': [], 'unresolved': [], 'error': None}
+{"day": "2026-11-26", "fetched": true, "not_modified": true, "rows_accepted": 56, "rows_refused": 0, "rows_unresolved": 0, "inserted": 0, "already_present": 56, "refusals": [], "unresolved": [], "error": null}
+INFO price list for 2026-11-27 unchanged, using the cached copy
+INFO price list 2026-11-27: {'day': '2026-11-27', 'fetched': True, 'not_modified': True, 'rows_accepted': 54, 'rows_refused': 0, 'rows_unresolved': 0, 'inserted': 0, 'already_present': 54, 'refusals': [], 'unresolved': [], 'error': None}
+{"day": "2026-11-27", "fetched": true, "not_modified": true, "rows_accepted": 54, "rows_refused": 0, "rows_unresolved": 0, "inserted": 0, "already_present": 54, "refusals": [], "unresolved": [], "error": null}
+INFO no price list published for 2026-11-28
+{"day": "2026-11-28", "fetched": false, "not_modified": false, "rows_accepted": 0, "rows_refused": 0, "rows_unresolved": 0, "inserted": 0, "already_present": 0, "refusals": [], "unresolved": [], "error": null}
+INFO no price list published for 2026-11-29
+{"day": "2026-11-29", "fetched": false, "not_modified": false, "rows_accepted": 0, "rows_refused": 0, "rows_unresolved": 0, "inserted": 0, "already_present": 0, "refusals": [], "unresolved": [], "error": null}
+[2026-11-29T08:09:12+0000] END nse_pricelist exit=0
+[2026-11-29T08:09:13+0000] QUALITY nse_pricelist OK items=54 min=30 inserted=0 present=54 refused=0 unresolved=0
+[2026-11-29T08:09:13+0000] RUN_STATUS FAILED afx_exit=2 stockanalysis_exit=2 pricelist_exit=0

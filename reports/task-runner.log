@@ -11334,3 +11334,94 @@ time="2026-12-06T09:00:13+01:00" level=warning msg="Found orphan containers ([de
 [2026-12-06T08:09:59+0000] RUN_STATUS FAILED afx_exit=2 stockanalysis_exit=2 pricelist_exit=0
 
 [2026-12-06T09:09:59+0100] DOCKER_RUN_STATUS FAILED exit=1
+[main 52f50f4] chore(log): daily scraper run 2026-12-06 - FAILED
+ 8 files changed, 470 insertions(+), 7 deletions(-)
+ create mode 100644 reports/run-2026-12-06_080021.log
+ create mode 100644 reports/stats/afx_scraper-2026-12-06_080228.json
+ create mode 100644 reports/stats/nse_pricelist-2026-12-06_080959.json
+ create mode 100644 reports/stats/stockanalysis_scraper-2026-12-06_080706.json
+[2026-12-06T09:10:00+0100] GIT_COMMIT_STATUS SUCCESS
+From github.com:seven7-AI/nse-stock-scraper
+ * branch            main       -> FETCH_HEAD
+To github.com:seven7-AI/nse-stock-scraper.git
+   edaec5d..52f50f4  main -> main
+[2026-12-06T09:10:10+0100] GIT_PUSH_STATUS SUCCESS branch=main
+time="2026-12-07T09:00:08+01:00" level=warning msg="Found orphan containers ([deployment-celery-flower-1 deployment-nginx-1 deployment-redis-1 deployment-certbot-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Image deployment-scraper-job Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 547B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 2.72kB 0.2s done
+#2 DONE 0.4s
+
+#3 [internal] load metadata for docker.io/library/python:3.14-slim
+#3 DONE 2.9s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 460B 0.0s done
+#4 DONE 0.0s
+
+#5 [builder 1/5] FROM docker.io/library/python:3.14-slim@sha256:f57c4c23b985d95deea5bc5249e2f9c8a512b4cc9d5d3fd31900cbd2f5f0a604
+#5 DONE 0.0s
+
+#6 [internal] load build context
+#6 transferring context: 3.40kB 0.1s done
+#6 DONE 0.1s
+
+#7 [builder 2/5] WORKDIR /app
+#7 CACHED
+
+#8 [builder 3/5] RUN apt-get update && apt-get install -y --no-install-recommends     gcc     libc6-dev     && rm -rf /var/lib/apt/lists/*
+#8 CACHED
+
+#9 [builder 5/5] RUN pip install --no-cache-dir -r requirements.txt
+#9 CACHED
+
+#10 [stage-1 4/8] COPY --from=builder /usr/local /usr/local
+#10 CACHED
+
+#11 [stage-1 6/8] COPY scripts/ ./scripts/
+#11 CACHED
+
+#12 [stage-1 7/8] COPY scrapy.cfg .
+#12 CACHED
+
+#13 [builder 4/5] COPY requirements.txt .
+#13 CACHED
+
+#14 [stage-1 3/8] RUN apt-get update && apt-get install -y --no-install-recommends     libxml2     libxslt1.1     tesseract-ocr     tesseract-ocr-eng     poppler-utils     && rm -rf /var/lib/apt/lists/*
+#14 CACHED
+
+#15 [stage-1 5/8] COPY nse_scraper/ ./nse_scraper/
+#15 CACHED
+
+#16 [stage-1 8/8] RUN useradd -m -u 1000 scraper     && mkdir -p /app/data /app/reports     && chmod +x /app/scripts/*.sh     && chown -R scraper:scraper /app
+#16 CACHED
+
+#17 exporting to image
+#17 exporting layers done
+#17 writing image sha256:e09db3539b06370317b38156f19a511c6a666e3f43bbc02e4828f9a62f576966 0.0s done
+#17 naming to docker.io/library/deployment-scraper-job 0.0s done
+#17 DONE 0.1s
+
+#18 resolving provenance for metadata file
+#18 DONE 0.0s
+ Image deployment-scraper-job Built 
+ Container deployment-scraper-job-run-8747a8aa65f3 Creating 
+ Container deployment-scraper-job-run-8747a8aa65f3 Created 
+[2026-12-07T08:00:20+0000] RUN_START
+[2026-12-07T08:00:20+0000] START afx_scraper
+[2026-12-07T08:02:28+0000] END afx_scraper exit=0
+[2026-12-07T08:02:28+0000] QUALITY afx_scraper FAILED items=0 min=0 db_ok=0 db_failed=0 made 4 request(s) and received no response: the source was unreachable, not empty
+[2026-12-07T08:02:28+0000] START stockanalysis_scraper
+[2026-12-07T08:07:10+0000] END stockanalysis_scraper exit=0
+[2026-12-07T08:07:10+0000] QUALITY stockanalysis_scraper FAILED items=164 min=95 db_ok=64 db_failed=0 stored 64 row(s) and not one carried a price: the source stopped publishing it
+[2026-12-07T08:07:10+0000] START nse_pricelist
+[2026-12-07T08:09:29+0000] END nse_pricelist exit=0
+[2026-12-07T08:09:29+0000] QUALITY nse_pricelist OK items=56 min=30 inserted=0 present=55 refused=2 unresolved=1
+[2026-12-07T08:09:29+0000] RUN_STATUS FAILED afx_exit=2 stockanalysis_exit=2 pricelist_exit=0
+
+[2026-12-07T09:09:30+0100] DOCKER_RUN_STATUS FAILED exit=1

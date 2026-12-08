@@ -1,0 +1,15 @@
+{
+  "spider": "nse_pricelist",
+  "finish_reason": "finished",
+  "finished_at": "2026-12-08T08:08:55.588707+00:00",
+  "day": "2026-12-07",
+  "published": true,
+  "item_scraped_count": 54,
+  "rows_refused": 3,
+  "rows_unresolved": 1,
+  "inserted": 53,
+  "already_present": 0,
+  "min_items": 30,
+  "quality_ok": true,
+  "failures": []
+}

@@ -1,0 +1,22 @@
+{
+  "spider": "stockanalysis_scraper",
+  "finish_reason": "finished",
+  "finished_at": "2026-12-11T08:02:38.554572+00:00",
+  "item_scraped_count": 65,
+  "min_items": 95,
+  "db_upsert_ok": 65,
+  "db_upsert_failed": 0,
+  "financials_ok": 0,
+  "financials_failed": 0,
+  "price_present": 0,
+  "price_null": 65,
+  "log_count_error": 0,
+  "retry_count": 0,
+  "request_count": 1,
+  "response_received_count": 1,
+  "quality_ok": false,
+  "failures": [
+    "stored 65 row(s) and not one carried a price: the source stopped publishing it",
+    "scraped 65 items, below minimum of 95"
+  ]
+}

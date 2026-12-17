@@ -1,7 +1,7 @@
 {
   "spider": "stockanalysis_scraper",
   "finish_reason": "finished",
-  "finished_at": "2026-12-16T08:02:44.232159+00:00",
+  "finished_at": "2026-12-17T08:02:45.108395+00:00",
   "item_scraped_count": 65,
   "min_items": 95,
   "db_upsert_ok": 65,

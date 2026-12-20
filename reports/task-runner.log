@@ -14766,3 +14766,48 @@ time="2026-12-19T09:00:05+01:00" level=warning msg="Found orphan containers ([de
 [2026-12-19T08:07:53+0000] RUN_STATUS FAILED afx_exit=2 stockanalysis_exit=2 pricelist_exit=0
 
 [2026-12-19T09:07:53+0100] DOCKER_RUN_STATUS FAILED exit=1
+[main e4bd9b5] chore(log): daily scraper run 2026-12-19 - FAILED
+ 8 files changed, 1541 insertions(+), 6 deletions(-)
+ create mode 100644 reports/run-2026-12-19_080221.log
+ create mode 100644 reports/stats/afx_scraper-2026-12-19_080424.json
+ create mode 100644 reports/stats/nse_pricelist-2026-12-19_080753.json
+ create mode 100644 reports/stats/stockanalysis_scraper-2026-12-19_080428.json
+[2026-12-19T09:07:54+0100] GIT_COMMIT_STATUS SUCCESS
+From github.com:seven7-AI/nse-stock-scraper
+ * branch            main       -> FETCH_HEAD
+To github.com:seven7-AI/nse-stock-scraper.git
+   4a4fded..e4bd9b5  main -> main
+[2026-12-19T09:07:59+0100] GIT_PUSH_STATUS SUCCESS branch=main
+time="2026-12-20T09:00:10+01:00" level=warning msg="Found orphan containers ([deployment-celery-flower-1 deployment-nginx-1 deployment-redis-1 deployment-certbot-1]) for this project. If you removed or renamed this service in your compose file, you can run this command with the --remove-orphans flag to clean it up."
+ Image deployment-scraper-job Building 
+#1 [internal] load local bake definitions
+#1 reading from stdin 547B done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile
+#2 transferring dockerfile:
+#2 transferring dockerfile: 2.72kB 0.1s done
+#2 DONE 0.2s
+
+#3 [internal] load metadata for docker.io/library/python:3.14-slim
+#3 ERROR: failed to authorize: failed to fetch anonymous token: unexpected status from GET request to https://auth.docker.io/token?scope=repository%3Alibrary%2Fpython%3Apull&service=registry.docker.io: 502 Bad Gateway
+------
+ > [internal] load metadata for docker.io/library/python:3.14-slim:
+------
+Dockerfile:2
+
+--------------------
+
+   1 |     # Multi-stage build for NSE Stock Scraper
+
+   2 | >>> FROM python:3.14-slim as builder
+
+   3 |     
+
+   4 |     WORKDIR /app
+
+--------------------
+
+failed to solve: failed to fetch anonymous token: unexpected status from GET request to https://auth.docker.io/token?scope=repository%3Alibrary%2Fpython%3Apull&service=registry.docker.io: 502 Bad Gateway
+
+[2026-12-20T09:00:21+0100] DOCKER_RUN_STATUS FAILED exit=1

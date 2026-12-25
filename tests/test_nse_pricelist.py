@@ -9,6 +9,7 @@ import unittest
 
 from nse_scraper.nse_pricelist import (
     normalise_company,
+    out_of_scope_reason,
     parse_line,
     parse_pricelist,
     resolve_ticker,
@@ -185,6 +186,51 @@ class TestResolveTicker(unittest.TestCase):
         with_rights = dict(self.UNIVERSE)
         with_rights["TPSE-R"] = "TPS Eastern Africa (Serena) (Rights)"
         self.assertIsNone(resolve_ticker("TPS Eastern Africa Ltd Ord 1.00", with_rights))
+
+
+class TestOutOfScope(unittest.TestCase):
+    """Lines on the list that are not ordinary equities.
+
+    The exchange's list covers the whole market; stock_observations holds ordinary
+    equities. Skipping the rest is correct - reporting it as a resolution failure is
+    not, and a count that is never zero stops being read.
+    """
+
+    def test_the_two_that_arrive_every_single_day(self):
+        self.assertEqual(
+            out_of_scope_reason("Wall Street Africa Banking ETF"), "an exchange-traded fund"
+        )
+        self.assertEqual(
+            out_of_scope_reason("Dangote PRP GDR"), "a global depositary receipt"
+        )
+
+    def test_a_rights_line_is_caught_despite_the_share_class_split(self):
+        """normalise_company drops everything from "Ord" on, taking "Rights" with it.
+
+        So this has to match the printed name, not the normalised tokens - otherwise a
+        rights line reaches validation and is refused only by the accident of having a
+        degenerate 52-week band.
+        """
+        self.assertEqual(
+            out_of_scope_reason("Express Kenya Plc Ord 5.00 Rights"),
+            "a rights line, not the ordinary share",
+        )
+        self.assertEqual(normalise_company("Express Kenya Plc Ord 5.00 Rights"),
+                         ("express", "kenya"))
+
+    def test_a_reit_however_the_scan_hyphenates_it(self):
+        self.assertEqual(
+            out_of_scope_reason("ILAM Fahari I-REIT Ord 20.00"),
+            "a real estate investment trust",
+        )
+
+    def test_an_ordinary_equity_is_not_excluded(self):
+        for name in (KCB, "Kakuzi Plc Ord.5.00", "Quick Mart Plc Ord.0.20"):
+            self.assertIsNone(out_of_scope_reason(name), name)
+
+    def test_a_company_merely_named_for_one_is_not_excluded(self):
+        """Word boundaries: a name containing the letters is not the instrument type."""
+        self.assertIsNone(out_of_scope_reason("Retfield Holdings Plc Ord 1.00"))
 
 
 class TestParsePricelist(unittest.TestCase):

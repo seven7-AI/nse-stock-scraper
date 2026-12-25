@@ -26,7 +26,7 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from nse_scraper.nse_pricelist import parse_pricelist, resolve_ticker
+from nse_scraper.nse_pricelist import out_of_scope_reason, parse_pricelist, resolve_ticker
 
 logger = logging.getLogger(__name__)
 
@@ -70,10 +70,12 @@ class ImportResult:
         self.rows_accepted = 0
         self.rows_refused = 0
         self.rows_unresolved = 0
+        self.rows_out_of_scope = 0
         self.inserted = 0
         self.already_present = 0
         self.refusals = []
         self.unresolved = []
+        self.out_of_scope = []
         self.error = None
 
     def as_dict(self):
@@ -84,10 +86,12 @@ class ImportResult:
             "rows_accepted": self.rows_accepted,
             "rows_refused": self.rows_refused,
             "rows_unresolved": self.rows_unresolved,
+            "rows_out_of_scope": self.rows_out_of_scope,
             "inserted": self.inserted,
             "already_present": self.already_present,
             "refusals": self.refusals[:20],
             "unresolved": self.unresolved[:20],
+            "out_of_scope": self.out_of_scope[:20],
             "error": self.error,
         }
 
@@ -239,6 +243,15 @@ def import_day(db_path, day, cache_dir, ocr_text=None):
         universe = ordinary_instruments(connection)
         payload = []
         for row in accepted:
+            # Not every line on the list is an ordinary equity. An ETF, a depositary
+            # receipt or a rights line is skipped by design, and saying so separately
+            # keeps rows_unresolved meaning "an equity we could not place" - a number
+            # that should normally be zero, and is worth reading when it is not.
+            skip = out_of_scope_reason(row.name)
+            if skip is not None:
+                result.rows_out_of_scope += 1
+                result.out_of_scope.append("{}: {}".format(row.name, skip))
+                continue
             ticker = resolve_ticker(row.name, universe)
             if ticker is None:
                 result.rows_unresolved += 1
@@ -296,6 +309,7 @@ def quality_report(result, min_instruments=MIN_INSTRUMENTS):
         "item_scraped_count": result.rows_accepted,
         "rows_refused": result.rows_refused,
         "rows_unresolved": result.rows_unresolved,
+        "rows_out_of_scope": result.rows_out_of_scope,
         "inserted": result.inserted,
         "already_present": result.already_present,
         "min_items": min_instruments,

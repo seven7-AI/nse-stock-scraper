@@ -211,6 +211,41 @@ def validate(row):
     return None
 
 
+#: Printed-name markers for instruments the canonical timeline does not carry. The list
+#: covers the whole exchange, where the retired stockanalysis feed covered only ordinary
+#: equities, so these arrive every single day:
+#:
+#:   Wall Street Africa Banking ETF   - an exchange-traded fund
+#:   Dangote PRP GDR                  - a global depositary receipt
+#:   Express Kenya Plc Ord 5.00 Rights - a rights line, sharing its parent's whole name
+#:
+#: They are skipped on purpose - stock_observations holds ordinary equities - but
+#: reporting them as "unresolved" made every clean run look as though it had lost two
+#: equities, and a count that is never zero is a count nobody reads.
+OUT_OF_SCOPE = (
+    ("rights", "a rights line, not the ordinary share"),
+    ("etf", "an exchange-traded fund"),
+    ("gdr", "a global depositary receipt"),
+    ("reit", "a real estate investment trust"),
+)
+
+
+def out_of_scope_reason(name):
+    """Why this printed name is not an ordinary equity, or None when it is.
+
+    Matched on the printed name as whole words, deliberately not on the normalised
+    tokens: normalise_company drops everything from the share class onwards, so
+    "Express Kenya Plc Ord 5.00 Rights" normalises to (express, kenya) and the word that
+    identifies it is gone. Word boundaries keep a company merely named for one of these
+    from being excluded.
+    """
+    text = str(name or "").lower()
+    for marker, reason in OUT_OF_SCOPE:
+        if re.search(r"\b{}\b".format(marker), text):
+            return reason
+    return None
+
+
 def normalise_company(text):
     """A company name reduced to the tokens that actually identify it.
 

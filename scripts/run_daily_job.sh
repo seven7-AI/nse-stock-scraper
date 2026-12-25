@@ -49,6 +49,7 @@ FIELDS = (
     ("already_present", "present"),
     ("rows_refused", "refused"),
     ("rows_unresolved", "unresolved"),
+    ("rows_out_of_scope", "out_of_scope"),
 )
 parts = ["OK" if report.get("quality_ok") else "FAILED"]
 parts += [

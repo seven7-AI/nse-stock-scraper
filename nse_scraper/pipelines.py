@@ -198,13 +198,28 @@ class StockAnalysisPipeline:
             v = views.get(view_name)
             if v is None:
                 continue
-            raw = v.get("metrics_raw") or v.get("metrics") or {}
+            # Normalised values, not the source text. _normalize_metric_value resolves
+            # the magnitude suffixes the site uses ("278.77B" -> 278770000000.0) and
+            # returns anything it cannot parse unchanged, so text fields such as
+            # industry and country pass through untouched.
+            #
+            # This preferred metrics_raw until 2026-12-09, when stockanalysis.com began
+            # rendering marketCap and revenue with suffixes instead of as plain numbers.
+            # Every stored snapshot from that day carried "278.77B" where a number had
+            # been, and nse-be's liquidity engine - which calls float() on it - failed
+            # every morning for a fortnight. Storing the figure already resolved fixes
+            # it for every consumer at once rather than one float() at a time.
+            values = v.get("metrics") or v.get("metrics_raw") or {}
             if view_name == "overview":
-                record["overview_metrics"] = {k: raw[k] for k in raw if k not in ("price", "change")}
+                record["overview_metrics"] = {
+                    k: values[k] for k in values if k not in ("price", "change")
+                }
             elif view_name == "price":
-                record["price_metrics"] = {k: raw[k] for k in raw if k not in ("price", "change")}
+                record["price_metrics"] = {
+                    k: values[k] for k in values if k not in ("price", "change")
+                }
             else:
-                record[f"{view_name}_metrics"] = dict(raw)
+                record[f"{view_name}_metrics"] = dict(values)
         self._record_price(record["stock_price"])
         try:
             self._record_write(self.storage.upsert_stockanalysis_stock(record))

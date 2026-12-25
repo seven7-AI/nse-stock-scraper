@@ -72,6 +72,47 @@ class TestStockAnalysisPipeline(unittest.TestCase):
         self.assertIsNotNone(record["overview_metrics"])
         self.assertIsNotNone(record["dividends_metrics"])
 
+    def test_the_stored_metric_is_the_resolved_number_not_the_source_text(self):
+        """A magnitude suffix must not reach the database.
+
+        From 2026-12-09 stockanalysis.com rendered marketCap and revenue as "278.77B"
+        rather than as plain numbers. This pipeline preferred metrics_raw, so the
+        suffixed text was stored verbatim, and nse-be's liquidity engine - which calls
+        float() on it - failed every morning for a fortnight before anyone looked.
+        """
+        item = _view_item("overview")
+        item["metrics_raw"] = {"marketCap": "278.77B", "revenue": "193.43B"}
+        item["metrics"] = {"marketCap": 278770000000.0, "revenue": 193430000000.0}
+        self.pipeline.process_item(item)
+        self.pipeline.close_spider()
+
+        stored = self.storage.records[0]["overview_metrics"]
+        self.assertEqual(stored["marketCap"], 278770000000.0)
+        self.assertEqual(stored["revenue"], 193430000000.0)
+        self.assertIsInstance(stored["marketCap"], float)
+
+    def test_a_metric_that_is_not_a_number_is_stored_as_written(self):
+        """The normaliser returns text it cannot parse unchanged, so industry survives."""
+        item = _view_item("profile")
+        item["metrics_raw"] = {"industry": "Commercial Banks", "employees": "6,000"}
+        item["metrics"] = {"industry": "Commercial Banks", "employees": 6000}
+        self.pipeline.process_item(item)
+        self.pipeline.close_spider()
+
+        stored = self.storage.records[0]["profile_metrics"]
+        self.assertEqual(stored["industry"], "Commercial Banks")
+        self.assertEqual(stored["employees"], 6000)
+
+    def test_a_view_carrying_only_raw_metrics_still_writes(self):
+        """Not every producer sets both keys; falling back must not drop the view."""
+        item = _view_item("dividends")
+        item["metrics"] = {}
+        item["metrics_raw"] = {"dividendYield": 7.4}
+        self.pipeline.process_item(item)
+        self.pipeline.close_spider()
+
+        self.assertEqual(self.storage.records[0]["dividends_metrics"], {"dividendYield": 7.4})
+
     def test_no_duplicate_write_when_all_views_arrive(self):
         """Buffered to close_spider so a straggler cannot trigger a thinner re-upsert."""
         for view in ("overview", "performance", "dividends", "price", "profile"):

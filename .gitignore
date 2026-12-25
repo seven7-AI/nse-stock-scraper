@@ -156,3 +156,8 @@ data/*.sqlite3-wal
 data/*.sqlite3-shm
 .codegraph/
 data/backups/
+
+# The price-list OCR cache: the scanned PDFs the exchange publishes plus their
+# transcripts, written beside each other so a re-parse does not re-render at 600 dpi.
+# Derived, re-fetchable, and 175 MB for eleven months - it is a cache, not a record.
+data/pricelist-cache/

@@ -45,7 +45,14 @@ import re
 #: failure mode this whole module exists to avoid. The anchor does not need to validate
 #: the ISIN; it only needs to find the boundary between the name and the numbers, and
 #: a twelve-character K-E token in that position is unambiguous.
-ISIN_TOKEN = re.compile(r"^[Kk][E€e][A-Za-z0-9]{10}$")
+#:
+#: One stray leading letter is tolerated because the scans routinely add one -
+#: "kKE2000002192", "kKE0000000075". Demanding exactly twelve characters dropped those
+#: rows silently, which on the 2026-04-15 list meant British American Tobacco, Britam,
+#: Bamburi and Carbacid all looked absent when they are plainly printed on it: four
+#: instruments a day, about a tenth of the list. A false positive would have to be a
+#: K-E token sitting after three tokens and followed by four numbers.
+ISIN_TOKEN = re.compile(r"^[A-Za-z]?[Kk][E€e][A-Za-z0-9]{10}$")
 
 #: A token that could be a number once OCR noise is removed.
 NUMERIC_TOKEN = re.compile(r"^[\d][\d,. ]*$")
@@ -87,6 +94,8 @@ NAME_ALIASES = {
     ("e", "a", "portland", "cement"): "PORT",
     ("kengen",): "KEGN",
     ("i", "m", "group"): "IMH",
+    # The 2026-01 scans merge the ampersand into the next word: "I&MGroup Plc".
+    ("i", "mgroup"): "IMH",
     ("centum", "investment"): "CTUM",
 }
 

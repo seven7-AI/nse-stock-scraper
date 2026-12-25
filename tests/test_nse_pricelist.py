@@ -76,6 +76,32 @@ class TestParseLine(unittest.TestCase):
         self.assertEqual(row.previous, 99.25)
         self.assertEqual(row.volume, 166895.0)
 
+    def test_a_stray_letter_before_the_isin_still_anchors_the_row(self):
+        """The 2026-01 to 2026-07 scans routinely prefix the ISIN with a letter.
+
+        "kKE2000002192". Demanding exactly twelve characters dropped those rows without
+        a word, so on the 2026-04-15 list British American Tobacco, Britam, Bamburi and
+        Carbacid all looked absent when they are plainly printed on it - about a tenth
+        of the instruments, every day of the backfill period.
+        """
+        row = parse_line(
+            "13.40 5.92 Britam Holdings Plc Ord 0.10 kKE2000002192 "
+            "12.40 12.10 12.15 12.15 20,932"
+        )
+        self.assertIsNotNone(row)
+        self.assertEqual(row.name, "Britam Holdings Plc Ord 0.10")
+        self.assertEqual(row.previous, 12.15)
+        self.assertEqual(row.volume, 20932.0)
+
+    def test_a_trading_status_flag_between_the_isin_and_the_prices(self):
+        """"ed" for ex-dividend sits where a number is expected and must be stepped over."""
+        row = parse_line(
+            "629.00 345.00 British American Tobacco Kenya Plc Ord 10.00 kKE0000000075 ed "
+            "574.00 568.00 570.00 570.00 3,881"
+        )
+        self.assertIsNotNone(row)
+        self.assertEqual((row.high, row.low, row.vwap, row.previous), (574.0, 568.0, 570.0, 570.0))
+
     def test_a_badly_mangled_isin_still_anchors_the_row(self):
         row = parse_line(DTB)
         self.assertEqual(row.name, "Diamond Trust Bank Kenya Ltd Ord 4.00")

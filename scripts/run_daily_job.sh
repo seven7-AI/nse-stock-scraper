@@ -50,6 +50,8 @@ FIELDS = (
     ("rows_refused", "refused"),
     ("rows_unresolved", "unresolved"),
     ("rows_out_of_scope", "out_of_scope"),
+    ("indices_accepted", "indices"),
+    ("indices_refused", "indices_refused"),
 )
 parts = ["OK" if report.get("quality_ok") else "FAILED"]
 parts += [
@@ -90,6 +92,11 @@ run_spider() {
 # null price, and afx.kwayisi.org has not answered this host since 2026-10-24. It writes
 # its verdict in the same shape, so check_quality gates it like the rest - a failed
 # import must fail the run rather than read as a quiet day.
+#
+# The same run stores the index levels from the box the list prints below the table. It
+# is their only source - the archive CSVs ended with 2025 and no scrape has ever carried
+# an index - and the dashboard calls a level more than a fortnight old unavailable, so
+# the gate fails a day that reads the table but not the box.
 run_pricelist() {
   local name="nse_pricelist"
   rm -f "${STATS_DIR}/${name}-latest.json"

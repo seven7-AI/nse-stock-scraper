@@ -722,6 +722,16 @@ def quality_report(result, min_instruments=MIN_INSTRUMENTS, indices_only=False):
                     stored, min_instruments, result.rows_refused, result.rows_unresolved
                 )
             )
+        # The index box is the only source of a current NSE index level, and the
+        # dashboard calls one more than a fortnight old unavailable. A day that reads
+        # the instrument table but not the box has to be loud, or the index series goes
+        # stale again exactly as quietly as it did the first time.
+        if result.indices_accepted == 0:
+            failures.append(
+                "no index level stored: {}".format(
+                    "; ".join(result.index_refusals[:3]) or "the box was not read"
+                )
+            )
     return {
         "spider": GATE_NAME,
         "finish_reason": "finished",

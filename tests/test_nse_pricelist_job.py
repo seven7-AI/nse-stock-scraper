@@ -227,7 +227,9 @@ class TestQualityReport(unittest.TestCase):
         return quality_report(result)
 
     def test_a_healthy_import_passes(self):
-        report = self.report(fetched=True, rows_accepted=51, inserted=50)
+        report = self.report(
+            fetched=True, rows_accepted=51, inserted=50, indices_accepted=5
+        )
         self.assertTrue(report["quality_ok"])
         self.assertEqual(report["failures"], [])
         self.assertEqual(report["spider"], GATE_NAME)
@@ -251,12 +253,42 @@ class TestQualityReport(unittest.TestCase):
 
     def test_rows_already_present_still_count_as_stored(self):
         """A re-run inserts nothing and must not therefore look like a broken read."""
-        report = self.report(fetched=True, rows_accepted=51, inserted=0, already_present=50)
+        report = self.report(
+            fetched=True, rows_accepted=51, inserted=0, already_present=50,
+            indices_accepted=5,
+        )
         self.assertTrue(report["quality_ok"])
+
+    def test_a_day_that_read_the_table_but_not_the_index_box_fails(self):
+        """The box is the only source of a current index level.
+
+        The dashboard calls a level more than a fortnight old unavailable, so a run that
+        stores fifty instruments and no index has to be loud. Passing it would let the
+        index series go stale again exactly as quietly as it did the first time.
+        """
+        report = self.report(
+            fetched=True, rows_accepted=51, inserted=50,
+            indices_accepted=0, indices_refused=1,
+            index_refusals=["found 4 index lines, expected 5"],
+        )
+        self.assertFalse(report["quality_ok"])
+        self.assertIn("no index level stored", report["failures"][0])
+        self.assertIn("found 4 index lines", report["failures"][0])
+
+    def test_an_indices_only_run_is_not_failed_by_an_empty_instrument_table(self):
+        """--indices-only never reads the instrument rows, so their absence is the point."""
+        result = ImportResult(date(2026, 11, 11))
+        result.fetched = True
+        result.indices_accepted = 5
+        report = quality_report(result, indices_only=True)
+        self.assertTrue(report["quality_ok"])
+        self.assertEqual(report["indices_accepted"], 5)
 
     def test_the_report_is_written_where_the_shell_and_nse_be_look(self):
         with tempfile.TemporaryDirectory() as stats_dir:
-            write_quality_report(stats_dir, self.report(fetched=True, inserted=50))
+            write_quality_report(
+                stats_dir, self.report(fetched=True, inserted=50, indices_accepted=5)
+            )
             written = os.listdir(stats_dir)
             self.assertIn("{}-latest.json".format(GATE_NAME), written)
             self.assertTrue(

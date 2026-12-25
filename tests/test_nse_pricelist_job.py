@@ -6,9 +6,12 @@ network, a PDF or tesseract. The fixture rows are verbatim scan output.
 import os
 import sqlite3
 import tempfile
+import time
 import unittest
+from unittest import mock
 from datetime import date
 
+from nse_scraper import nse_pricelist_job
 from nse_scraper.db.canonical_schema import CANONICAL_SCHEMA_SQL
 from nse_scraper.nse_pricelist_job import (
     DATA_SOURCE,
@@ -134,6 +137,43 @@ class TestImportDay(unittest.TestCase):
             connection.close()
         self.assertIn("TPSE", universe)
         self.assertNotIn("TPSE-R", universe)
+
+
+class TestReadList(unittest.TestCase):
+    """The OCR transcript is cached beside the PDF.
+
+    Rendering and reading a scan is about fifty seconds, and the 2026-01 to 2026-07
+    backfill is 147 of them. A scan never changes once published, so re-reading a
+    period should not cost the same hours twice.
+    """
+
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.pdf = os.path.join(self._tmp.name, "11-NOV-26.pdf")
+        with open(self.pdf, "wb") as handle:
+            handle.write(b"%PDF-1.4 not really a pdf")
+        self.calls = []
+
+    def _ocr(self, path, dpi=600, psm=6):
+        self.calls.append(path)
+        return "transcribed once"
+
+    def test_the_scan_is_read_once_and_reused(self):
+        with mock.patch.object(nse_pricelist_job, "ocr_pdf", self._ocr):
+            first = nse_pricelist_job.read_list(self.pdf)
+            second = nse_pricelist_job.read_list(self.pdf)
+        self.assertEqual(first, "transcribed once")
+        self.assertEqual(second, "transcribed once")
+        self.assertEqual(len(self.calls), 1, "the second read should have used the cache")
+
+    def test_a_replaced_pdf_is_read_again(self):
+        """A transcript older than its scan is not the transcript of that scan."""
+        with mock.patch.object(nse_pricelist_job, "ocr_pdf", self._ocr):
+            nse_pricelist_job.read_list(self.pdf)
+            os.utime(self.pdf, (time.time() + 10, time.time() + 10))
+            nse_pricelist_job.read_list(self.pdf)
+        self.assertEqual(len(self.calls), 2)
 
 
 class TestGatedResult(unittest.TestCase):

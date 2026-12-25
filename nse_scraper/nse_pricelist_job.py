@@ -196,6 +196,34 @@ def ocr_pdf(pdf_path, dpi=600, psm=6):
         shutil.rmtree(workdir, ignore_errors=True)
 
 
+def read_list(pdf_path, dpi=600, psm=6):
+    """The scan as text, reading a cached transcript when one exists.
+
+    Rendering and OCR is about fifty seconds a day, so re-reading a period costs hours:
+    the 2026-01 to 2026-07 backfill is 147 days. The scan for a given day never changes
+    once published - the PDF itself is already fetched conditionally - so the transcript
+    is written beside it and reused. That makes a second pass, after adding an alias for
+    a name the first pass could not resolve, a matter of minutes instead of a repeat of
+    the whole run.
+
+    A transcript older than its PDF is ignored, so replacing the file re-reads it.
+    """
+    cached = pdf_path + ".ocr.txt"
+    try:
+        if os.path.getmtime(cached) >= os.path.getmtime(pdf_path):
+            with open(cached, encoding="utf-8") as handle:
+                return handle.read()
+    except OSError:
+        pass
+    text = ocr_pdf(pdf_path, dpi=dpi, psm=psm)
+    try:
+        with open(cached, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    except OSError:
+        logger.warning("could not cache the transcript beside %s", pdf_path)
+    return text
+
+
 def ordinary_instruments(connection):
     """Ticker -> company name for ordinary lines only.
 
@@ -219,7 +247,7 @@ def import_day(db_path, day, cache_dir, ocr_text=None):
                 return result
             result.fetched = True
             result.not_modified = not_modified
-            ocr_text = ocr_pdf(path)
+            ocr_text = read_list(path)
         else:
             result.fetched = True
     except Exception as exc:  # noqa: BLE001 - reported, never silently swallowed

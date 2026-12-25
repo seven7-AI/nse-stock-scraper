@@ -140,6 +140,32 @@ class TestValidate(unittest.TestCase):
         row.vwap = 427.5
         self.assertIn("outside the day's range", validate(row))
 
+    def test_a_row_that_lost_its_volume_column_is_refused(self):
+        """Four numbers after the ISIN where the list prints five.
+
+        On the 29-JUN-26 list Africa Mega Agricorp reads
+        "111.75 105.00 111.25 35" - one short. Read left to right, PREVIOUS becomes 35
+        on a share that closed at 110.75 the session before and 111.25 the session
+        after. Every other check passes: 35 sits inside the 10.40-125.00 year band and
+        the day's own range is self-consistent. Only the missing column gives it away.
+        """
+        row = parse_line(
+            "125.00 10.40 Africa Mega Agricorp Plc Ord 5.00sme KE0000000331 "
+            "111.75 105.00 111.25 35"
+        )
+        self.assertEqual(row.previous, 35.0)
+        self.assertIsNone(row.volume)
+        self.assertIn("volume column is missing", validate(row))
+
+    def test_the_same_row_with_all_five_numbers_passes(self):
+        """The 30-JUN-26 printing of the line above, which OCR read intact."""
+        row = parse_line(
+            "125.00 10.40 Africa Mega Agricorp Plc Ord 5.00sme KE0000000331 "
+            "111.75 108.25 111.25 111.25 112"
+        )
+        self.assertEqual((row.previous, row.volume), (111.25, 112.0))
+        self.assertIsNone(validate(row))
+
 
 class TestResolveTicker(unittest.TestCase):
     """The list prints company names; stock_observations keys on tickers."""

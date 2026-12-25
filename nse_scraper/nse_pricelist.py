@@ -198,6 +198,8 @@ def validate(row):
       is what catches a dropped decimal - 136 cannot sit between 1.47 and 1.40.
     * the value actually stored, PREVIOUS, must sit inside the printed 52-week band.
       A close outside its own year's range is a misread, not a move.
+    * all five numbers after the ISIN must be present. A row missing one has shifted,
+      and which column it lost cannot be told from the row itself.
     """
     for label, value in (
         ("52-week high", row.wk52_high), ("52-week low", row.wk52_low),
@@ -217,7 +219,16 @@ def validate(row):
         return "previous {} outside the 52-week band {}-{}".format(
             row.previous, row.wk52_low, row.wk52_high
         )
-    if row.volume is not None and row.volume < 0:
+    if row.volume is None:
+        # The list prints five numbers after the ISIN. Four means OCR lost one of them,
+        # and nothing in the line says which: if it dropped PREVIOUS then what sits in
+        # that slot is really the volume, and the stored close is wrong by whatever
+        # ratio volume bears to price. Measured on the 2026-01 to 2026-07 backfill this
+        # is rare (2 rows in 9,177) and in both the close was plainly wrong - AMAC read
+        # 35.00 and 93.00 on a share trading at 110. The alignment cannot be proven from
+        # the row, so the row does not go in.
+        return "the volume column is missing, so the price columns cannot be aligned"
+    if row.volume < 0:
         return "negative volume {}".format(row.volume)
     return None
 

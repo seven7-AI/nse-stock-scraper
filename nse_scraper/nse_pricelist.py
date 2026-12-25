@@ -88,7 +88,9 @@ FORM_WORDS = frozenset(
 NAME_ALIASES = {
     ("hfcb", "group"): "HFCK",
     ("brita", "holdings"): "BRIT",
+    # The scan reads the middle initial as a zero at 300 dpi and as the letter at 600.
     ("b", "0", "c", "kenya"): "BOC",
+    ("b", "o", "c", "kenya"): "BOC",
     # Both spellings: the scan loses the space at 300 dpi and keeps it at 600.
     ("e", "aportland", "cement"): "PORT",
     ("e", "a", "portland", "cement"): "PORT",

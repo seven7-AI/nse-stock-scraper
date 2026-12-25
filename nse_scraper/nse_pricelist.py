@@ -346,3 +346,96 @@ def parse_pricelist(ocr_text):
         else:
             rejected.append((row, reason))
     return accepted, rejected
+
+
+# --------------------------------------------------------------------------------------
+# The index block
+#
+# Below the instrument table the list prints a small box of index levels, one line each:
+#
+#     NSE ALL SHARE INDEX (NASI) - 01st Jan 2008 = 100
+#     Up 0.43 points to close at 206.33
+#     NSE 20-SHARE INDEX - (1966 = 100 )
+#     Up 4.49 points to close at 3597.37
+#     ...
+#
+# Two things make this different from an instrument row.
+#
+# The level is **the list's own date**, not the previous session's. That is the opposite
+# of the PREVIOUS PRICE convention the equity rows follow, and it is measured, not
+# assumed: on the list dated 02-JAN-26 every one of the five lines reproduces the stored
+# 2025-12-31 close when its change is subtracted - NASI 187.35 - 0.77 = 186.58, N20I
+# 3140.93 - 1.74 = 3139.19, N25I 5119.32 - 22.64 = 5096.68, N10I 1975.50 - 10.30 =
+# 1965.20, NBSI 204.38 - 0.73 = 203.65. Five for five against a source this module has
+# never touched.
+#
+# And an index line has no internal arithmetic to check. An instrument row is caught out
+# by its own columns - a dropped decimal cannot sit inside the day's range - but an index
+# publishes a single number with nothing to bracket it. What it does publish is the move,
+# so the check is the chain: close - change must be the previous session's stored close.
+# That is ``chain_break`` in nse_pricelist_job, anchored on the archive and carried
+# forward a day at a time.
+# --------------------------------------------------------------------------------------
+
+#: "Up 0.43 points to close at 206.33". The inner ``\s*\d+`` tolerates the space OCR
+#: injects into a number ("Up 10. 30 points"), which ``to_number`` then closes up.
+INDEX_LINE = re.compile(
+    r"\b(Up|Down)\s+([\d.,]+(?:\s*\d+)?)\s*points?\s+to\s+close\s+at\s+([\d.,]+)",
+    re.IGNORECASE,
+)
+
+#: The order the box prints them in, which is how each line is identified. The headers
+#: are white on a green bar and OCR reads them unreliably; the value lines read cleanly.
+#: Position is therefore the anchor - and it is only trustworthy when all five are
+#: present, which is why ``parse_index_block`` refuses anything else.
+INDEX_ORDER = ("^NASI", "^N20I", "^N25I", "^N10I", "^NBSI")
+
+
+class IndexLevel:
+    """One index's close and move, as the box printed them."""
+
+    __slots__ = ("ticker", "close", "change")
+
+    def __init__(self, ticker, close, change):
+        self.ticker = ticker
+        self.close = close
+        self.change = change
+
+    @property
+    def implied_previous(self):
+        """What the previous session's close must have been for this line to be true."""
+        return round(self.close - self.change, 2)
+
+    def __repr__(self):
+        return "IndexLevel({!r}, close={!r}, change={!r})".format(
+            self.ticker, self.close, self.change
+        )
+
+
+def parse_index_block(text):
+    """The five index levels in an OCR'd index box, or a reason there are not five.
+
+    Returns ``(levels, reason)``: a list of :class:`IndexLevel` in ``INDEX_ORDER`` and
+    ``None``, or ``([], reason)``.
+
+    Anything other than exactly five lines is refused rather than partially stored. The
+    lines are identified by their position in the box, so a missing one does not cost a
+    single index - it shifts every index after it onto the wrong series, which would be
+    silent and wrong. Four lines is the signature of a crop that clipped the box.
+    """
+    hits = INDEX_LINE.findall(text or "")
+    if len(hits) != len(INDEX_ORDER):
+        return [], "found {} index lines, expected {}".format(len(hits), len(INDEX_ORDER))
+
+    levels = []
+    for ticker, (direction, change_text, close_text) in zip(INDEX_ORDER, hits):
+        close = to_number(close_text)
+        change = to_number(change_text)
+        if close is None or change is None or close <= 0 or change < 0:
+            return [], "{}: unreadable level '{} / {}'".format(
+                ticker, change_text, close_text
+            )
+        if direction.lower() == "down":
+            change = -change
+        levels.append(IndexLevel(ticker, close, change))
+    return levels, None

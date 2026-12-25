@@ -26,7 +26,13 @@ import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 
-from nse_scraper.nse_pricelist import out_of_scope_reason, parse_pricelist, resolve_ticker
+from nse_scraper.nse_pricelist import (
+    INDEX_ORDER,
+    out_of_scope_reason,
+    parse_index_block,
+    parse_pricelist,
+    resolve_ticker,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +50,34 @@ DATA_SOURCE = "nse_pricelist"
 #: not change convention halfway through.
 QUALITY_FLAGS = ["ocr_extracted", "previous_close_as_observation"]
 
+#: An index row declares less. It is OCR'd like everything else here, but it carries no
+#: lag: the box prints the level for the list's own date, which is measured in
+#: ``nse_pricelist`` and is the opposite of the PREVIOUS PRICE convention the equity rows
+#: follow. Claiming the lag flag on these rows would be a false statement about the data.
+INDEX_QUALITY_FLAGS = ["ocr_extracted"]
+
+#: Added when the day had no previous session to check the move against, so the level
+#: went in on the strength of the scan alone.
+CHAIN_UNANCHORED = "index_chain_unanchored"
+
+#: Added when the move reconciled only with the opposite sign to the one printed. The
+#: box gets the direction word wrong often enough to matter - on 19-JAN-26 it printed
+#: "Up 0.33 points to close at 213.29" against a stored 213.62, where 213.29 + 0.33 is
+#: 213.62 to the cent. The magnitude and the level are both confirmed; only the word is
+#: wrong, and taking the word over the arithmetic threw away a sound reading.
+SIGN_CORRECTED = "index_move_sign_corrected"
+
+#: How far the published move may miss the stored previous close. The exchange rounds
+#: what it prints: on 03 -> 04 March 2026 three of the five lines reconciled to the cent
+#: and two were a cent out. A single mis-OCR'd digit moves the implied previous by at
+#: least a tenth of a point, so this stays well inside what matters.
+CHAIN_TOLERANCE = 0.02
+
+#: Beyond this many calendar days the previous stored close is not the previous session,
+#: so subtracting one session's move from this level cannot be expected to reach it. Four
+#: covers a weekend with a public holiday on either side.
+CHAIN_MAX_GAP_DAYS = 4
+
 OBSERVATION_COLUMNS = (
     "ticker_symbol", "trade_date", "source_ticker", "company_name",
     "close_price", "day_low", "day_high", "year_low", "year_high", "volume",
@@ -53,6 +87,21 @@ OBSERVATION_COLUMNS = (
 
 _INSERT = "INSERT OR IGNORE INTO stock_observations ({}) VALUES ({})".format(
     ", ".join(OBSERVATION_COLUMNS), ", ".join("?" for _ in OBSERVATION_COLUMNS)
+)
+
+#: An index row carries no intraday range and no 52-week band - the box prints a level
+#: and a move, nothing else - so those columns stay NULL rather than echoing the close.
+#: The 2025 archive rows set day_low = day_high = close, which reads as a range the
+#: exchange never published.
+INDEX_COLUMNS = (
+    "ticker_symbol", "trade_date", "source_ticker", "company_name",
+    "close_price", "previous_close", "change_abs", "change_pct",
+    "data_source", "source_file", "source_date_raw", "quality_flags",
+    "created_at", "updated_at",
+)
+
+_INSERT_INDEX = "INSERT OR IGNORE INTO stock_observations ({}) VALUES ({})".format(
+    ", ".join(INDEX_COLUMNS), ", ".join("?" for _ in INDEX_COLUMNS)
 )
 
 #: "Statistics as of 11-Nov-2026" / "November 11, 2026" on the sheet itself. Used only
@@ -76,6 +125,10 @@ class ImportResult:
         self.refusals = []
         self.unresolved = []
         self.out_of_scope = []
+        self.indices_accepted = 0
+        self.indices_refused = 0
+        self.indices_inserted = 0
+        self.index_refusals = []
         self.error = None
 
     def as_dict(self):
@@ -89,6 +142,10 @@ class ImportResult:
             "rows_out_of_scope": self.rows_out_of_scope,
             "inserted": self.inserted,
             "already_present": self.already_present,
+            "indices_accepted": self.indices_accepted,
+            "indices_refused": self.indices_refused,
+            "indices_inserted": self.indices_inserted,
+            "index_refusals": self.index_refusals[:20],
             "refusals": self.refusals[:20],
             "unresolved": self.unresolved[:20],
             "out_of_scope": self.out_of_scope[:20],
@@ -224,6 +281,255 @@ def read_list(pdf_path, dpi=600, psm=6):
     return text
 
 
+#: Where the index box sits relative to the "NSE ALL SHARE INDEX" header, in the units
+#: of the locating render (300 dpi). The box drifts - about 70 px down over 2026 as rows
+#: are added above it, and on some lists (01-JUL-26) the whole page sits 150 px further
+#: left - so every offset here is measured from the header tesseract found, never from
+#: the page edge.
+#:
+#: The bottom margin has to clear the *value* line under the Banking header, which is
+#: the last line in the box. Too tight and every day quietly yields four lines instead
+#: of five, which ``parse_index_block`` then refuses - correctly, but for the wrong
+#: reason, and the whole backfill reads as a parsing failure.
+INDEX_CROP_LEFT = 45
+INDEX_CROP_WIDTH = 500
+INDEX_CROP_ABOVE = 12
+INDEX_CROP_BELOW = 70
+
+#: Page 2 on every list seen so far; the others are tried in case that changes.
+INDEX_PAGES = (2, 1, 3)
+
+INDEX_LOCATE_DPI = 300
+INDEX_READ_DPI = 600
+
+
+def _tsv_words(tsv_path, min_conf=30):
+    """Every confident word tesseract placed, as ``(text, left, top, height, line)``."""
+    import csv
+
+    words = []
+    with open(tsv_path, encoding="utf-8", errors="replace") as handle:
+        for row in csv.DictReader(handle, delimiter="\t", quoting=csv.QUOTE_NONE):
+            try:
+                if float(row["conf"]) < min_conf or not row["text"].strip():
+                    continue
+                words.append((
+                    row["text"].strip(), int(row["left"]), int(row["top"]),
+                    int(row["height"]),
+                    (row["block_num"], row["par_num"], row["line_num"]),
+                ))
+            except (KeyError, TypeError, ValueError):
+                continue
+    return words
+
+
+def locate_index_block(words):
+    """``(left, top, bottom)`` of the index box, or None when it is not on this page.
+
+    Anchored on the *line* that reads "NSE ALL SHARE INDEX ...", not on a single word.
+    The bottom is the first "BANKING" that sits **below** that line: the December lists
+    print a "Banking" sector header in the equities table above the box, and taking the
+    first match on the page instead gives a bottom above the top - an inverted crop that
+    reads as a day with no index block at all.
+    """
+    lines = {}
+    for word in words:
+        lines.setdefault(word[4], []).append(word)
+
+    header = None
+    for group in sorted(lines.values(), key=lambda g: min(w[2] for w in g)):
+        text = " ".join(w[0] for w in group).upper()
+        if "ALL" in text and "SHARE" in text and "INDEX" in text:
+            header = (min(w[1] for w in group), min(w[2] for w in group))
+            break
+    if header is None:
+        return None
+
+    below = [w for w in words if w[0].upper() == "BANKING" and w[2] > header[1]]
+    if not below:
+        return None
+    last = min(below, key=lambda w: w[2])
+    return header[0], header[1], last[2] + last[3]
+
+
+def ocr_index_block(pdf_path, locate_dpi=INDEX_LOCATE_DPI, read_dpi=INDEX_READ_DPI):
+    """The index box as text, or None when the box cannot be found.
+
+    Two passes on purpose. The box will not read out of a whole-page ``--psm 6`` sweep:
+    that treats the page as one uniform block and interleaves the market-statistics
+    column on the right into the corporate-actions prose on the left, and the index
+    value lines are lost outright - which is why the cached full-page transcript these
+    runs already hold is no use here. Cropped to the box alone, the same settings read
+    all five lines cleanly.
+    """
+    for binary in ("pdftoppm", "tesseract"):
+        if shutil.which(binary) is None:
+            raise RuntimeError(
+                "{} is not installed; the exchange publishes this list only as a scan "
+                "(apt-get install tesseract-ocr poppler-utils)".format(binary)
+            )
+    workdir = tempfile.mkdtemp(prefix="nse-index-")
+    try:
+        for page in INDEX_PAGES:
+            page_prefix = os.path.join(workdir, "locate")
+            subprocess.run(
+                ["pdftoppm", "-r", str(locate_dpi), "-png", "-f", str(page), "-l",
+                 str(page), pdf_path, page_prefix],
+                check=True, capture_output=True,
+            )
+            image = "{}-{}.png".format(page_prefix, page)
+            if not os.path.exists(image):
+                continue
+            tsv_prefix = os.path.join(workdir, "locate")
+            subprocess.run(
+                ["tesseract", image, tsv_prefix, "--psm", "6", "tsv"],
+                check=True, capture_output=True,
+            )
+            found = locate_index_block(_tsv_words(tsv_prefix + ".tsv"))
+            if found is None:
+                continue
+            left, top, bottom = found
+            scale = read_dpi // locate_dpi
+            crop_prefix = os.path.join(workdir, "crop")
+            subprocess.run(
+                ["pdftoppm", "-r", str(read_dpi), "-png", "-f", str(page), "-l", str(page),
+                 "-x", str(max(0, (left - INDEX_CROP_LEFT) * scale)),
+                 "-y", str(max(0, (top - INDEX_CROP_ABOVE) * scale)),
+                 "-W", str(INDEX_CROP_WIDTH * scale),
+                 "-H", str((bottom - top + INDEX_CROP_ABOVE + INDEX_CROP_BELOW) * scale),
+                 pdf_path, crop_prefix],
+                check=True, capture_output=True,
+            )
+            done = subprocess.run(
+                ["tesseract", "{}-{}.png".format(crop_prefix, page), "stdout", "--psm", "6"],
+                check=True, capture_output=True,
+            )
+            return done.stdout.decode("utf-8", errors="replace")
+        return None
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
+def read_index_block(pdf_path):
+    """The index box as text, reading a cached transcript when one exists.
+
+    Same rule as ``read_list``: written beside the PDF, ignored when older than it. The
+    locating pass is a full-page OCR, so without this a second run over a year of lists
+    costs as much as the first.
+    """
+    cached = pdf_path + ".index.txt"
+    try:
+        if os.path.getmtime(cached) >= os.path.getmtime(pdf_path):
+            with open(cached, encoding="utf-8") as handle:
+                return handle.read() or None
+    except OSError:
+        pass
+    text = ocr_index_block(pdf_path)
+    if text is None:
+        return None
+    try:
+        with open(cached, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    except OSError:
+        logger.warning("could not cache the index transcript beside %s", pdf_path)
+    return text
+
+
+def index_instruments(connection):
+    """Ticker -> company name for the indices the price list prints."""
+    placeholders = ", ".join("?" for _ in INDEX_ORDER)
+    rows = connection.execute(
+        "SELECT ticker_symbol, company_name FROM instruments "
+        "WHERE ticker_symbol IN ({})".format(placeholders),
+        INDEX_ORDER,
+    ).fetchall()
+    return {row[0]: row[1] for row in rows}
+
+
+def previous_close(connection, ticker, day):
+    """``(close, date)`` of the newest stored observation before ``day``, or None."""
+    row = connection.execute(
+        "SELECT close_price, trade_date FROM stock_observations "
+        "WHERE ticker_symbol = ? AND trade_date < ? "
+        "ORDER BY trade_date DESC LIMIT 1",
+        (ticker, day.isoformat()),
+    ).fetchone()
+    if row is None or row[0] is None:
+        return None
+    return float(row[0]), datetime.strptime(row[1], "%Y-%m-%d").date()
+
+
+def session_anchor(connection, ticker, day, carried=None):
+    """The previous session's close for ``ticker``, from the best source available.
+
+    The move printed on a list is against the session before it, so that session's close
+    is the only valid thing to check it against. The store is a *proxy* for it: usually
+    right, but wrong exactly when the previous day's row was not written - and then the
+    comparison is against the wrong session and fails, which refuses a sound row, which
+    removes another row from the store, which breaks the next day too. One misread digit
+    took out three days of the NSE 10-Share Index that way before this existed.
+
+    ``carried`` is what the previous list in this run actually printed, whether or not
+    it was stored, and it is preferred because it *is* the previous session rather than
+    a guess at it. A run that starts cold - the daily job - has none and falls back to
+    the store.
+    """
+    stored = previous_close(connection, ticker, day)
+    if carried is None:
+        return stored
+    if stored is None or carried[1] > stored[1]:
+        return carried
+    return stored
+
+
+def reconcile(level, anchor, day, tolerance=CHAIN_TOLERANCE,
+              max_gap_days=CHAIN_MAX_GAP_DAYS):
+    """Check one level against the previous session, and settle the sign of its move.
+
+    An index line has nothing inside it to check. An instrument row is caught out by its
+    own columns - a dropped decimal cannot sit inside the day's range - but an index
+    publishes a level with nothing to bracket it. What it publishes besides is the move,
+    and the move is against the previous session, so ``close -/+ change`` has to land on
+    the close already known for that session. That check reaches outside the scan
+    entirely, which is what makes it worth having.
+
+    The *sign* is settled here rather than taken from the page. The box prints the
+    direction word wrong often enough to matter - three of the first four disagreements
+    in the 2026 backfill reconciled exactly once the sign was flipped - and the word is
+    the one part of the line with no arithmetic behind it. Reading it from the chain
+    instead costs nothing: the magnitude still has to land on the previous close to the
+    cent, and a sign that was ambiguous either way would need a move of under a cent, in
+    which case it does not matter.
+
+    Returns ``(change, flags, reason)``. ``reason`` is set only when the level cannot be
+    reconciled at all, which means the level itself is suspect and the row is dropped.
+    """
+    if anchor is None:
+        return level.change, [CHAIN_UNANCHORED], None
+    close, when = anchor
+    if (day - when).days > max_gap_days:
+        return level.change, [CHAIN_UNANCHORED], None
+
+    for change in (level.change, -level.change):
+        if abs(round(level.close - change, 2) - close) <= tolerance:
+            flags = [] if change == level.change else [SIGN_CORRECTED]
+            return change, flags, None
+
+    # Say what the move would have had to be. In practice that is the whole diagnosis:
+    # across the 2026 backfill every one of these was a misread move on a sound level -
+    # 28-JAN-26 printed the NSE 10-Share move as 4.08 where 4.80 reconciles - and ten of
+    # the eleven were confirmed by the following session's own move. The level is still
+    # dropped, because confirming it needs the next day and this check only has the
+    # previous one; a number nothing has corroborated does not go in.
+    return None, [], (
+        "{}: close {} needs a move of {} against {} on {}, but the list prints {}"
+        .format(
+            level.ticker, level.close, round(level.close - close, 2), close,
+            when.isoformat(), level.change,
+        )
+    )
+
+
 def ordinary_instruments(connection):
     """Ticker -> company name for ordinary lines only.
 
@@ -237,22 +543,91 @@ def ordinary_instruments(connection):
     return {row[0]: row[1] for row in rows}
 
 
-def import_day(db_path, day, cache_dir, ocr_text=None):
-    """Fetch, read and store one day. ``ocr_text`` bypasses the network, for tests."""
+def import_indices(connection, day, index_text, source_file, source_date_raw, now, result,
+                   carried=None):
+    """Store the day's index levels, as far as they can be reconciled.
+
+    A level that cannot be reconciled with the previous session at all is dropped and
+    reported; the other four still go in. Refusing the whole box for one bad line would
+    cost four sound series, and - because the next day's move is measured against this
+    one - would turn a single misread digit into a hole that keeps widening.
+
+    ``carried`` maps ticker to ``(close, day)`` as the previous list in this run printed
+    it; it is updated in place with what this one prints, so a run walking a date range
+    always checks against the real previous session. See ``session_anchor``.
+    """
+    levels, reason = parse_index_block(index_text)
+    if reason is not None:
+        result.indices_refused += 1
+        result.index_refusals.append(reason)
+        return
+
+    names = index_instruments(connection)
+    payload = []
+    for level in levels:
+        anchor = session_anchor(
+            connection, level.ticker, day,
+            None if carried is None else carried.get(level.ticker),
+        )
+        change, flags, broken = reconcile(level, anchor, day)
+        # Carry what the list printed either way: the next day's move is against this
+        # level, and a line we could not reconcile is still what the exchange published.
+        if carried is not None:
+            carried[level.ticker] = (level.close, day)
+        if broken is not None:
+            result.indices_refused += 1
+            result.index_refusals.append(broken)
+            continue
+        previous = round(level.close - change, 2)
+        change_pct = round(change / previous * 100, 4) if previous else None
+        payload.append((
+            level.ticker, day.isoformat(), level.ticker, names.get(level.ticker),
+            level.close, previous, change, change_pct,
+            DATA_SOURCE, source_file, source_date_raw,
+            json.dumps(INDEX_QUALITY_FLAGS + flags), now, now,
+        ))
+    result.indices_accepted = len(payload)
+    with connection:
+        before = connection.total_changes
+        connection.executemany(_INSERT_INDEX, payload)
+        result.indices_inserted = connection.total_changes - before
+
+
+def import_day(db_path, day, cache_dir, ocr_text=None, index_text=None,
+               indices_only=False, carried=None):
+    """Fetch, read and store one day.
+
+    ``ocr_text`` and ``index_text`` bypass the network, for tests. ``indices_only``
+    skips the whole-page 600 dpi pass the instrument rows need - about fifty seconds a
+    day against twenty for the index box alone, which over a year of lists is the
+    difference between one afternoon and three.
+    """
     result = ImportResult(day)
+    path = None
     try:
-        if ocr_text is None:
+        if ocr_text is None and index_text is None:
             path, not_modified = fetch_list(day, cache_dir)
             if path is None:
                 return result
             result.fetched = True
             result.not_modified = not_modified
-            ocr_text = read_list(path)
+            if not indices_only:
+                ocr_text = read_list(path)
+            index_text = read_index_block(path)
         else:
             result.fetched = True
     except Exception as exc:  # noqa: BLE001 - reported, never silently swallowed
         result.error = "{}: {}".format(type(exc).__name__, exc)
         logger.exception("price list for %s could not be read", day)
+        return result
+
+    if index_text is None and not indices_only:
+        result.indices_refused += 1
+        result.index_refusals.append("the index block was not found on any page")
+
+    if indices_only:
+        _import_indices_only(db_path, day, index_text, result, carried)
+        logger.info("price list %s: %s", day, result.as_dict())
         return result
 
     accepted, refused = parse_pricelist(ocr_text)
@@ -295,11 +670,32 @@ def import_day(db_path, day, cache_dir, ocr_text=None):
             connection.executemany(_INSERT, payload)
             result.inserted = connection.total_changes - before
         result.already_present = len(payload) - result.inserted
+        if index_text is not None:
+            import_indices(
+                connection, day, index_text, source_file, source_date_raw, now, result,
+                carried,
+            )
     finally:
         connection.close()
 
     logger.info("price list %s: %s", day, result.as_dict())
     return result
+
+
+def _import_indices_only(db_path, day, index_text, result, carried=None):
+    """The index half on its own, for a run that does not need the instrument rows."""
+    if index_text is None:
+        result.indices_refused += 1
+        result.index_refusals.append("the index block was not found on any page")
+        return
+    connection = sqlite3.connect(db_path)
+    try:
+        import_indices(
+            connection, day, index_text, list_filename(day), None,
+            datetime.now(timezone.utc).isoformat(), result, carried,
+        )
+    finally:
+        connection.close()
 
 
 #: Name this import reports under, alongside the spiders, in reports/stats. It is not a
@@ -312,14 +708,14 @@ GATE_NAME = "nse_pricelist"
 MIN_INSTRUMENTS = 30
 
 
-def quality_report(result, min_instruments=MIN_INSTRUMENTS):
+def quality_report(result, min_instruments=MIN_INSTRUMENTS, indices_only=False):
     """The run's verdict, in the shape ``scripts/run_daily_job.sh`` already reads."""
     failures = []
     if result.error:
         failures.append(result.error)
     elif result.fetched:
         stored = result.inserted + result.already_present
-        if stored < min_instruments:
+        if stored < min_instruments and not indices_only:
             failures.append(
                 "stored {} instruments, below the minimum of {} "
                 "({} rows refused by validation, {} unresolved)".format(
@@ -340,6 +736,10 @@ def quality_report(result, min_instruments=MIN_INSTRUMENTS):
         "rows_out_of_scope": result.rows_out_of_scope,
         "inserted": result.inserted,
         "already_present": result.already_present,
+        "indices_accepted": result.indices_accepted,
+        "indices_refused": result.indices_refused,
+        "indices_inserted": result.indices_inserted,
+        "index_refusals": result.index_refusals[:5],
         "min_items": min_instruments,
         "quality_ok": not failures,
         "failures": failures,
@@ -385,6 +785,16 @@ def main(argv=None):
     parser.add_argument("--db", default="data/nse_scraper.sqlite3")
     parser.add_argument("--cache-dir", default="data/pricelist-cache")
     parser.add_argument("--stats-dir", default="reports/stats")
+    parser.add_argument(
+        "--indices-only", action="store_true",
+        help="store only the index levels, skipping the whole-page pass the "
+             "instrument rows need (about 20 seconds a day instead of 50)",
+    )
+    parser.add_argument(
+        "--no-stats", action="store_true",
+        help="do not write a quality report; for a hand-run backfill that must not "
+             "overwrite the daily job's verdict",
+    )
     args = parser.parse_args(argv)
 
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -401,8 +811,14 @@ def main(argv=None):
 
     results = []
     worst = 0
+    # What the previous list printed, so each day is checked against the real previous
+    # session rather than against whatever happens to be in the store.
+    carried = {}
     while day <= end:
-        result = import_day(args.db, day, args.cache_dir)
+        result = import_day(
+            args.db, day, args.cache_dir,
+            indices_only=args.indices_only, carried=carried,
+        )
         print(json.dumps(result.as_dict()))
         results.append(result)
         if result.error:
@@ -411,11 +827,12 @@ def main(argv=None):
 
     gated = gated_result(results)
     if gated is not None:
-        report = quality_report(gated)
+        report = quality_report(gated, indices_only=args.indices_only)
     elif asked_for_a_range:
         # A hand-run backfill may legitimately cover only days the exchange never
         # published - a weekend, a holiday week. Report it, do not fail on it.
-        report = quality_report(results[-1]) if results else None
+        report = (quality_report(results[-1], indices_only=args.indices_only)
+                  if results else None)
     else:
         # A routine run found no list across the whole window. Four days without one is
         # not a holiday; it is the source having gone away again.
@@ -431,7 +848,7 @@ def main(argv=None):
                 )
             ],
         }
-    if report is not None:
+    if report is not None and not args.no_stats:
         write_quality_report(args.stats_dir, report)
         if not report["quality_ok"]:
             worst = 1

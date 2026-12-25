@@ -8,8 +8,10 @@ actual conditions this parser has to survive.
 import unittest
 
 from nse_scraper.nse_pricelist import (
+    INDEX_ORDER,
     normalise_company,
     out_of_scope_reason,
+    parse_index_block,
     parse_line,
     parse_pricelist,
     resolve_ticker,
@@ -299,3 +301,70 @@ class TestParsePricelist(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Verbatim OCR of the index box on the list dated 02-JAN-26, cropped and read at 600 dpi.
+INDEX_BOX = """Up 0.77 points to close at 187.35
+
+Up 1.74 points to close at 3140.93
+
+Up 22.64 points to close at 5119.32
+Up 10. 30 points to close at 1975.50
+Up 0.73 points to close at 204.38
+"""
+
+
+class TestParseIndexBlock(unittest.TestCase):
+    """The index box, which is not an instrument row and cannot be checked like one."""
+
+    def test_the_five_levels_in_printed_order(self):
+        levels, reason = parse_index_block(INDEX_BOX)
+        self.assertIsNone(reason)
+        self.assertEqual([level.ticker for level in levels], list(INDEX_ORDER))
+        self.assertEqual([level.close for level in levels],
+                         [187.35, 3140.93, 5119.32, 1975.50, 204.38])
+
+    def test_the_implied_previous_is_the_archive_close(self):
+        """Why these rows carry the list's own date and not the previous session's.
+
+        Every line on the 02-JAN-26 list reproduces the stored 2025-12-31 close once its
+        move is subtracted. The equity rows on the same sheet are the previous session's
+        close; the index box is not, and these five numbers are the measurement that
+        says so.
+        """
+        levels, _ = parse_index_block(INDEX_BOX)
+        self.assertEqual([level.implied_previous for level in levels],
+                         [186.58, 3139.19, 5096.68, 1965.20, 203.65])
+
+    def test_a_space_inside_the_move_is_closed_up(self):
+        """"Up 10. 30 points" is one number the scan broke, not ten point three zero."""
+        levels, _ = parse_index_block(INDEX_BOX)
+        self.assertEqual(levels[3].change, 10.30)
+
+    def test_a_fall_is_signed(self):
+        levels, reason = parse_index_block(
+            INDEX_BOX.replace("Up 22.64", "Down 22.64")
+        )
+        self.assertIsNone(reason)
+        self.assertEqual(levels[2].change, -22.64)
+        self.assertEqual(levels[2].implied_previous, 5141.96)
+
+    def test_four_lines_are_refused_rather_than_stored_shifted(self):
+        """A clipped crop is the common failure, and it is silent if you let it through.
+
+        The lines are identified by position, because the headers are white on green and
+        OCR reads them unreliably. So a missing line does not cost one index - it moves
+        every index below it onto the wrong series.
+        """
+        clipped = "\n".join(INDEX_BOX.strip().splitlines()[:-1])
+        levels, reason = parse_index_block(clipped)
+        self.assertEqual(levels, [])
+        self.assertIn("found 4 index lines", reason)
+
+    def test_prose_mentioning_an_index_is_not_an_index_block(self):
+        levels, reason = parse_index_block(
+            "NSE ALL SHARE INDEX (NASI) - 01st Jan 2008 = 100\n"
+            "NSE 20-SHARE INDEX - (1966 = 100 )\n"
+        )
+        self.assertEqual(levels, [])
+        self.assertIn("expected 5", reason)

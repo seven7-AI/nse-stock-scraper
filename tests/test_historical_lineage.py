@@ -15,6 +15,15 @@ class TestResolve(unittest.TestCase):
         self.assertEqual(lineage.resolve("CFCI"), "LBTY")
         self.assertEqual(lineage.resolve("C&G"), "CGEN")
 
+    def test_icdc_is_centum_and_not_a_delisted_company(self):
+        """ICDC read as a separate company, which cost consumers a live one.
+
+        Downstream, the two sat side by side as 'Centum Investment' and 'Centum
+        Investment Company Plc', so an announcement naming Centum matched neither and
+        the ambiguity was raised for a person to settle, twelve times over.
+        """
+        self.assertEqual(lineage.resolve("ICDC"), "CTUM")
+
     def test_unaliased_is_identity(self):
         self.assertEqual(lineage.resolve("KCB"), "KCB")
         self.assertEqual(lineage.resolve("CIC"), "CIC")  # NOT an alias target; see test below

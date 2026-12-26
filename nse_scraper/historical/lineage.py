@@ -27,6 +27,8 @@ TICKER_ALIASES = (
           "FAHR last 2022-05-31, LAPR first 2023-03-22; Stanlib Fahari I-REIT -> Laptrust Imara I-REIT"),
     Alias("CFCI", "LBTY", "rebrand",
           "CFCI last 2012-12-31, LBTY first 2013-01-02; both rows named 'Liberty Kenya Holdings'"),
+    Alias("ICDC", "CTUM", "listing_code_change",
+          "ICDC last 2012-12-31, CTUM first 2013-01-02; both rows named 'Centum Investment'"),
     # Scraper-side code change, not an archive one: the scraper's HFCK row went stale on
     # 2026-07-27 and HFCB appeared the same day, both named 'HFCB Group Plc'. The archive
     # (official NSE codes) knows the company as HFCK through 2024-12-31, so HFCK stays

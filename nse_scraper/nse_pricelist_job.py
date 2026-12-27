@@ -81,6 +81,7 @@ CHAIN_MAX_GAP_DAYS = 4
 OBSERVATION_COLUMNS = (
     "ticker_symbol", "trade_date", "source_ticker", "company_name",
     "close_price", "day_low", "day_high", "year_low", "year_high", "volume",
+    "trading_marker",
     "data_source", "source_file", "source_date_raw", "quality_flags",
     "created_at", "updated_at",
 )
@@ -122,6 +123,10 @@ class ImportResult:
         self.rows_out_of_scope = 0
         self.inserted = 0
         self.already_present = 0
+        #: Rows whose trading-status flag was read, and the distinct flags seen. A scan
+        #: that suddenly reads none is an OCR regression, not a quiet day on the market.
+        self.markers_read = 0
+        self.markers_seen = []
         self.refusals = []
         self.unresolved = []
         self.out_of_scope = []
@@ -142,6 +147,8 @@ class ImportResult:
             "rows_out_of_scope": self.rows_out_of_scope,
             "inserted": self.inserted,
             "already_present": self.already_present,
+            "markers_read": self.markers_read,
+            "markers_seen": sorted(set(self.markers_seen)),
             "indices_accepted": self.indices_accepted,
             "indices_refused": self.indices_refused,
             "indices_inserted": self.indices_inserted,
@@ -660,9 +667,13 @@ def import_day(db_path, day, cache_dir, ocr_text=None, index_text=None,
                 result.rows_unresolved += 1
                 result.unresolved.append(row.name)
                 continue
+            if row.marker:
+                result.markers_read += 1
+                result.markers_seen.append(row.marker)
             payload.append((
                 ticker, day.isoformat(), ticker, row.name,
                 row.previous, row.low, row.high, row.wk52_low, row.wk52_high, row.volume,
+                row.marker,
                 DATA_SOURCE, source_file, source_date_raw, flags, now, now,
             ))
         with connection:

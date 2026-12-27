@@ -58,6 +58,7 @@ CREATE TABLE IF NOT EXISTS stock_observations (
     change_pct       REAL,
     volume           INTEGER,
     adjusted_price   REAL,
+    trading_marker   TEXT,
     data_source      TEXT NOT NULL,
     source_file      TEXT,
     source_row       INTEGER,
@@ -129,6 +130,37 @@ FINANCIALS_TABLES = (
     "financial_statements",
     "fundamental_snapshots",
 )
+
+
+#: Columns added to a canonical table after it first shipped. ``CREATE TABLE IF NOT
+#: EXISTS`` leaves an existing table exactly as it found it, so a new column reaches a
+#: database that already exists only through an explicit ALTER. SQLite has no
+#: ``ADD COLUMN IF NOT EXISTS``, hence the PRAGMA check in :func:`apply_canonical_upgrades`.
+#:
+#: Keep every entry additive and nullable. A column here must also be present in the
+#: CREATE TABLE above and in sql/sqlite/002_canonical.sql, or a fresh database and an
+#: upgraded one would disagree - which tests/test_sqlite_backend.py asserts they do not.
+CANONICAL_UPGRADES = (
+    ("stock_observations", "trading_marker", "TEXT"),
+)
+
+
+def apply_canonical_upgrades(connection):
+    """Add any canonical column this database does not have yet. Idempotent.
+
+    Returns the columns it added, so a caller can log a schema change rather than let
+    one happen silently.
+    """
+    added = []
+    for table, column, column_type in CANONICAL_UPGRADES:
+        present = {row[1] for row in connection.execute("PRAGMA table_info({})".format(table))}
+        if not present or column in present:
+            continue
+        connection.execute(
+            "ALTER TABLE {} ADD COLUMN {} {}".format(table, column, column_type)
+        )
+        added.append("{}.{}".format(table, column))
+    return added
 
 FINANCIALS_SCHEMA_SQL = """
 CREATE TABLE IF NOT EXISTS financial_statements (

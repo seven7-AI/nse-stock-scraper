@@ -64,6 +64,9 @@ CREATE TABLE IF NOT EXISTS stock_observations (
     change_pct       REAL,                          -- stored as given, never recomputed
     volume           INTEGER,
     adjusted_price   REAL,                          -- archive "Adjust", semantics undocumented
+    -- the price list's own trading-status token, verbatim: xd, cd, cb, xb, cr, xr,
+    -- ca, xa, cs, xs, s. NULL means none was printed OR none was read - never "no".
+    trading_marker   TEXT,
     -- nse_archive:2009 | nse_scraper
     data_source      TEXT NOT NULL,
     source_file      TEXT,

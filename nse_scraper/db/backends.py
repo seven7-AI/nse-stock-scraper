@@ -5,7 +5,11 @@ import os
 import re
 import sqlite3
 
-from nse_scraper.db.canonical_schema import CANONICAL_SCHEMA_SQL, FINANCIALS_SCHEMA_SQL
+from nse_scraper.db.canonical_schema import (
+    CANONICAL_SCHEMA_SQL,
+    FINANCIALS_SCHEMA_SQL,
+    apply_canonical_upgrades,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -355,6 +359,10 @@ class SQLiteBackend(_BaseBackend):
         # Canonical (ticker, trade_date) tables. Purely additive: the two per-ticker
         # tables above are untouched, and every statement is IF NOT EXISTS.
         self.connection.executescript(CANONICAL_SCHEMA_SQL)
+        # A column added after this table first shipped reaches an existing database
+        # only here - the DDL above is IF NOT EXISTS and leaves such a table alone.
+        for column in apply_canonical_upgrades(self.connection):
+            logger.info("schema: added %s", column)
         # Financial statements + daily fundamentals snapshot (append-only, point-in-time).
         self.connection.executescript(FINANCIALS_SCHEMA_SQL)
         self.connection.commit()

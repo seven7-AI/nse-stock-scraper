@@ -107,14 +107,37 @@ NAME_ALIASES = {
 COMMA_DECIMAL = re.compile(r"^\d{1,4},\d{2}$")
 
 
+#: The trading-status tokens the price list prints between the ISIN and the day's
+#: prices, with the legend printed on the sheet itself:
+#:
+#:   cd = cum dividend      xd = ex dividend       xd* = ex dividend + in specie
+#:   cb = cum bonus         xb = ex bonus
+#:   cr = cum rights        xr = ex rights
+#:   ca = cum all           xa = ex all
+#:   cs = cum split         xs = ex split          s = suspended
+#:
+#: Membership is checked only to tell a read token from OCR debris ("=", "-", "¢d").
+#: A token that is not here is still stored, because discarding it would make an
+#: unreadable marker indistinguishable from a row that printed none.
+KNOWN_MARKERS = frozenset((
+    "cd", "xd", "xd*", "cb", "xb", "cr", "xr", "ca", "xa", "cs", "xs", "s",
+))
+
+#: A marker is one or two letters, optionally starred. Longer runs of letters after the
+#: ISIN are a mis-split company name, not a status flag.
+MARKER_TOKEN = re.compile(r"^[A-Za-z]{1,2}\*?$")
+
+
 class Row:
     """One instrument's line on the list, before it has earned its way into the store."""
 
     __slots__ = (
         "name", "wk52_high", "wk52_low", "high", "low", "vwap", "previous", "volume",
+        "marker",
     )
 
-    def __init__(self, name, wk52_high, wk52_low, high, low, vwap, previous, volume):
+    def __init__(self, name, wk52_high, wk52_low, high, low, vwap, previous, volume,
+                 marker=None):
         self.name = name
         self.wk52_high = wk52_high
         self.wk52_low = wk52_low
@@ -123,6 +146,11 @@ class Row:
         self.vwap = vwap
         self.previous = previous
         self.volume = volume
+        #: The trading-status token the list prints between the ISIN and the prices,
+        #: verbatim and lowercased - "xd", "cd", "s" and the rest of the legend. None
+        #: when the row printed none, and also when OCR mangled it past recognition:
+        #: the two are not distinguished here, so None never means "not ex-dividend".
+        self.marker = marker
 
     def __repr__(self):
         return "Row({!r}, previous={!r})".format(self.name, self.previous)
@@ -169,14 +197,19 @@ def parse_line(line):
     if wk52_high is None or wk52_low is None or not name:
         return None
 
-    # After the ISIN: an optional trading-status letter, then HIGH, LOW, VWAP,
+    # After the ISIN: an optional trading-status flag, then HIGH, LOW, VWAP,
     # PREVIOUS, then whatever is left is the volume.
-    prices, volume_parts = [], []
+    prices, volume_parts, marker = [], [], None
     for token in tokens[anchor + 1:]:
         if not NUMERIC_TOKEN.match(token):
             if prices:
                 break  # trailing noise after the numbers
-            continue  # a trading-status flag such as "s" for suspended
+            # A trading-status flag such as "xd" or "s". Kept verbatim rather than
+            # interpreted: what it means for a date is not settled, and a flag OCR
+            # mangled must stay distinguishable from a row that printed none.
+            if marker is None and MARKER_TOKEN.match(token):
+                marker = token.lower()
+            continue
         if len(prices) < 4:
             prices.append(to_number(token))
         else:
@@ -186,7 +219,7 @@ def parse_line(line):
 
     volume = to_number("".join(volume_parts)) if volume_parts else None
     high, low, vwap, previous = prices
-    return Row(name, wk52_high, wk52_low, high, low, vwap, previous, volume)
+    return Row(name, wk52_high, wk52_low, high, low, vwap, previous, volume, marker)
 
 
 def validate(row):
